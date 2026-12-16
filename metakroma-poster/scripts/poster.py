@@ -31,7 +31,8 @@ def init(path, category, demo):
         "headline": [], "subtitle": "", "intro": "", "prompts": [],
         "agent_tags": [], "topics": [],
         "question": "", "answer": "", "bio": [], "trial": "",
-        "capabilities": [], "selected": [], "custom": {}, "details": False,
+        "capabilities": [], "selected": [], "custom": {},
+        "qa_topic": "", "qa_edited": False, "answer_focus": "",
         "style": "warm", "annotations": [],
         "media": {k: "" for k in MEDIA}
     }
@@ -72,7 +73,11 @@ def recommend(d):
     return [k for k, v in menu(d).items() if len(v) < 3 or v[2] in d["capabilities"]][:4]
 
 
-def read_image(root, name):
+def shot_digest(d, data):
+    return hashlib.sha256((d["agent"] + "\n" + d["url"]).encode() + data).hexdigest()[:12]
+
+
+def read_image(root, name, agent=None):
     from PIL import Image
     require(isinstance(name, str) and not Path(name).is_absolute() and ":" not in name and
             not Path(name).drive and not name.startswith(("/", chr(92))), "素材须使用项目内相对路径")
@@ -84,7 +89,11 @@ def read_image(root, name):
                 "仅支持 3600 万像素以内的 JPG、PNG、WebP")
         mime = Image.MIME[im.format]
         im.verify()
-    return uri(file.read_bytes(), mime)
+    data = file.read_bytes()
+    if agent and re.fullmatch(r"(?:intro|avatar)-[a-f0-9]{12}\.png", file.name):
+        require(file.stem.split("-")[1] == shot_digest(agent, data),
+                "自动截图与当前智能体或入口不匹配，请重新取图")
+    return uri(data, mime)
 
 
 def uri(data, mime="image/png"):
@@ -128,9 +137,26 @@ def specialties(d):
     return list(dict.fromkeys(terms))[:4]
 
 
-def validate(d):
+def validate(d, final=False):
     require(d["style"] == "warm", "当前仅支持 warm")
-    require(isinstance(d["demo"], bool) and isinstance(d["details"], bool), "demo 和 details 必须为布尔值")
+    require(isinstance(d["demo"], bool) and isinstance(d.get("qa_edited", False), bool),
+            "demo 和 qa_edited 必须为布尔值")
+    require(d["demo"] or d["media"].get("intro_image"),
+            "缺少当前智能体的真实界面截图。请先运行 capture.py 或提供已核对的 intro_image")
+    require(isinstance(d.get("qa_topic", ""), str) and len(d.get("qa_topic", "")) <= 12,
+            "问答主题请控制在 12 字以内")
+    focus = d.get("answer_focus", "")
+    require(isinstance(focus, str) and (not focus or
+            (not d["media"].get("qa_image") and focus in d["answer"])),
+            "answer_focus 须来自文字节选。若使用问答截图，请直接标记截图")
+    require(not d.get("qa_edited") or not d["media"].get("qa_image"),
+            "AI 整理过的节选请清空 qa_image，使用问答文字与真实头像排版")
+    if not d["demo"] and not d["media"].get("qa_image"):
+        require(d["media"].get("avatar"),
+                "文字问答节选需要当前智能体真实头像，请从原界面提取并填写 media.avatar")
+    if d.get("source_example"):
+        require(not final,
+                "引用图标示意待核实的样稿仅用于参考预览。正式稿请核对引用能力或调整宣传语")
     require(d["category"] in LIB["profiles"], "请使用已定义的领域")
     specialties(d)
     require(isinstance(d["capabilities"], list) and set(d["capabilities"]) <= CAPS,
@@ -155,7 +181,8 @@ def validate(d):
     for key in d["selected"]:
         require(key in items, f"未知宣传语 {key}")
         title, desc, *need = items[key]
-        require(not need or need[0] in d["capabilities"], f"请先核实 {key} 对应的能力或换一条")
+        require(not need or need[0] in d["capabilities"] or (key == "sources" and d.get("source_example")),
+                f"请先核实 {key} 对应的能力或换一条")
         require(isinstance(title, str) and title.strip() and title.strip() not in titles and
                 isinstance(desc, str), f"请检查标题和说明 {key}")
         titles.add(title.strip())
@@ -167,6 +194,9 @@ def validate(d):
         require(0 <= a["x"] <= 1 and 0 <= a["y"] <= 1 and 1 <= len(a["text"]) <= 9,
                 "标记坐标为 0～1，文字最多 9 字")
         require(a.get("kind") in ("quick", "source", "detail"), "请指定标记类型")
+        if "width" in a:
+            require(0 < a["width"] <= a["x"] and 0 < a.get("height", .075) <= 1,
+                    "圈选范围请用截图中的实际宽高比例，x 对应右边缘")
         if a["kind"] == "source":
             require("citations" in d["capabilities"] and a["target"] == "qa_image",
                     "引用标记需要实际问答图和已核实的引用")
@@ -203,15 +233,15 @@ def value_icon(key):
     return f'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="{shapes[icon]}"/></svg>'
 
 
-def line_breaks(desc):
-    """When two short lines fit, break at punctuation instead of inside a word."""
-    if "\n" in desc or len(desc) <= 13:
-        return desc
-    positions = [i + 1 for i, c in enumerate(desc) if c in "，。！？、" and max(i+1, len(desc)-i-1) <= 13]
-    if not positions:
-        return desc
-    split = min(positions, key=lambda pos: abs(len(desc) - 2 * pos))
-    return desc[:split] + "\n" + desc[split:]
+def answer_actions():
+    # Match the MetaKroma excerpt's existing action row. These are static icons.
+    thumb = "M3 21V10H7L10 3Q11 1 13 3V9H19Q22 9 21 12L19 20Q19 21 17 21ZM7 10V21"
+    return f"""<div class="actions" aria-hidden="true">
+    <svg viewBox="0 0 24 24"><path d="{thumb}"/></svg>
+    <svg viewBox="0 0 24 24"><path transform="rotate(180 12 12)" d="{thumb}"/></svg>
+    <svg viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/>
+    <path d="M7 17H5Q3 17 3 15V5Q3 3 5 3H15Q17 3 17 5V7"/></svg><span>复制</span>
+    <svg viewBox="0 0 24 24"><path d="M3 19Q3 9 14 8V4L22 12L14 20V15Q7 14 3 19Z"/></svg></div>"""
 
 
 def build(d, media):
@@ -228,33 +258,56 @@ def build(d, media):
     specialty = f'<div class="specialty"><b>擅长方向</b><span>{topics}</span></div>' if topics else ""
     contact = f"扫一扫，跟{name}的 AI 聊聊　↗" if d["trial"] else f"元知图　/　{agent}"
     bio = "<br>".join(map(e, d["bio"]))
+    if d["trial"] and "，" in trial:
+        lead, tail = trial.split("，", 1)
+        trial = f"<em>{lead}</em>，{tail}"
     portrait = "portrait" in media
-    profile = (f'<div class="portrait"><img src="{media["portrait"]}"><div><b>{name}</b>{bio}</div></div>'
+    if portrait and d["bio"] and d["name"] in d["bio"][0]:
+        bio = "<br>".join(map(e, d["bio"][1:]))
+        byline = e(d["bio"][0])
+    else:
+        byline = name
+    profile = (f'<div class="portrait"><img src="{media["portrait"]}"><div><b>{byline}</b>{bio}</div></div>' + sunlight()
                if portrait else f'<div class="brief">{bio}</div>' if bio else sunlight())
     def shot(key):
-        marks = "".join(f'<span class="pin" data-x="{a["x"]}" data-y="{a["y"]}">{e(a["text"])}</span>'
+        marks = "".join(f'<span class="pin {a["kind"]}" data-x="{a["x"]}" data-y="{a["y"]}" '
+                        f'data-width="{a.get("width", 0)}" data-height="{a.get("height", .075)}">{e(a["text"])}</span>'
                         for a in d["annotations"] if a["target"] == key)
         return f'<div class="shot"><img src="{media[key]}">{marks}</div>'
     questions = "".join(f'<span>{e(x)}</span>' for x in d["prompts"])
     intro = (shot("intro_image") if "intro_image" in media else
              f'<div class="bar">{avatar}<b>{agent}</b></div><div class="prompts">{questions}</div>'
              + (f'<div class="greet">{e(d["intro"])}</div>' if d["intro"] else ""))
+    focus = d.get("answer_focus")
+    response = e(d["answer"])
+    if focus:
+        response = response.replace(e(focus), f'<mark>{e(focus)}</mark>', 1)
+    if not d["demo"] and "qa_image" not in media:
+        require("avatar" in media, "文字节选缺少当前智能体真实头像")
+        # The circled symbol is an instructional overlay, never a clickable PNG.
+        guide = (f'<span class="source-guide"><i>{value_icon("sources")}</i>'
+                 '<svg viewBox="0 0 62 28"><path d="M59 17Q34 26 4 13M16 5L4 13L14 24"/></svg>'
+                 f'<b>点击查看{name}原话</b></span>')
+        response += guide + answer_actions()
     qa = (shot("qa_image") if "qa_image" in media else
-          f'<div class="ask">{e(d["question"])}</div><div class="answer">{avatar}<div>{e(d["answer"])}</div></div>')
-    label = "问答节选" if "qa_image" in media else "对话排版示意"
+          f'<div class="ask">{e(d["question"])}</div><div class="answer">{avatar}<div>{response}</div></div>')
+    label = (e(d["qa_topic"]) + " · " if d.get("qa_topic") else "") + "问答节选"
+    if d.get("qa_edited"):
+        label += " · AI 整理"
+    if d.get("source_example") or "qa_image" not in media:
+        label += " · 引用图标示意"
     if d["demo"]:
         label = "虚构问答示例"
     panel = f'<div class="conversation"><div class="tag">{label}</div>{qa}</div>'
     library = menu(d)
     points = ""
     for key in d["selected"]:
-        title, desc = library[key][:2]
-        caption = f'<small>{e(line_breaks(desc))}</small>' if d["details"] and desc else ""
-        points += f'<article>{value_icon(key)}<div><b>{e(title)}</b>{caption}</div></article>'
+        title = library[key][0]
+        points += f'<article>{value_icon(key)}<b>{e(title)}</b></article>'
     card = f"""<main class="poster"><header>{logo}<span>{agent} · AI 智能体</span></header>
     <div class="hero"><h1>{title1}<br><em>{title2}</em></h1><p>{sub}</p>{specialty}</div>{profile}
     <section><div class="screen">{intro}{panel}</div>
-    <aside class="n{len(d['selected'])} {'detail' if d['details'] else ''}">{points}</aside></section>
+    <aside class="n{len(d['selected'])}">{points}</aside></section>
     <footer><div><b>{trial}</b><p>{contact}</p></div>{qr}</footer></main>"""
     return card
 
@@ -270,24 +323,53 @@ def document(body, stamp=""):
 LAYOUT = """async () => {
     await document.fonts.ready;
     await Promise.all(Array.from(document.images, x => x.decode()));
+    for (const title of document.querySelectorAll("article b, h1, header span, .hero p")) {
+        const min = title.matches("h1") ? 58 : title.matches("article b") ? 33 : 21;
+        title.style.whiteSpace = "nowrap";
+        for(let n = parseInt(getComputedStyle(title).fontSize); n > min && title.scrollWidth > title.clientWidth+1; )
+            title.style.fontSize = (--n) + "px";
+        if (title.scrollWidth > title.clientWidth+1 && !title.matches("h1")) title.style.whiteSpace = "";
+    }
+    const shots = Array.from(document.querySelectorAll('.shot img'));
+    const screen = document.querySelector('.screen');
+    if(shots.length && screen.scrollHeight > screen.clientHeight + 1){
+        const total = shots.reduce((n, img) => n + img.height, 0);
+        const scale = Math.max(.1, 1 - (screen.scrollHeight - screen.clientHeight + 2) / total);
+        for (const img of shots) img.style.width = (img.width * scale) + 'px';
+    }
     for (const tag of document.querySelectorAll('.pin')) {
         const box = tag.parentElement, img = box.querySelector('img');
         const x = img.offsetLeft + (+tag.dataset.x * img.width), y = +tag.dataset.y * img.height;
-        const right = x + tag.offsetWidth + 38 < box.clientWidth;
+        const width = +tag.dataset.width * img.width;
+        const height = +tag.dataset.height * img.height;
+        if(width){
+            const ring = document.createElement("span");
+            ring.className = "ring";
+            Object.assign(ring.style, {left:(x-width)+"px",top:(y-height/2)+"px",
+                                       width:width+"px",height:height+"px"});
+            box.appendChild(ring);
+        }
+        const right = x + tag.offsetWidth + 51 < box.clientWidth;
         tag.classList.add(right ? 'right' : 'left');
-        tag.style.left = (right ? x + 31 : x - tag.offsetWidth - 31) + 'px';
-        tag.style.top = Math.max(0, Math.min(y - tag.offsetHeight/2, img.height-tag.offsetHeight)) + 'px';
+        tag.style.left = (right ? x + 31 : x - width - tag.offsetWidth - 31) + 'px';
+        const lifted = tag.classList.contains("quick") && y > 85;
+        if(lifted) tag.classList.add("lifted");
+        tag.style.top = Math.max(0, Math.min(y - tag.offsetHeight/2 - (lifted ? 65 : 0), img.height-tag.offsetHeight)) + 'px';
     }
     const bad = [];
-    for (const el of document.querySelectorAll('main, header, header span, .hero, h1, .specialty, .brief, .portrait div, .screen, aside, article, .conversation, footer, footer>div, .shot')) {
+    for (const el of document.querySelectorAll('main, header, header span, .hero, h1, .specialty, .brief, .portrait div, .screen, aside, article, .conversation, .tag, footer, footer>div, .shot')) {
         if((!el.matches("h1") && el.scrollHeight > el.clientHeight+2) || el.scrollWidth > el.clientWidth+2)
             bad.push(el.className || el.tagName);
+    }
+    for (const el of document.querySelectorAll('.source-guide')) {
+        if(el.getBoundingClientRect().right > el.parentElement.getBoundingClientRect().right-6)
+            bad.push('查看原话提示过长，请使用博主短名');
     }
     for(const el of document.querySelectorAll('.shot img')){
         if(el.width < el.parentElement.clientWidth * 0.65) bad.push('截图过长，请按内容截取');
     }
-    for (const el of document.querySelectorAll('.pin')) {
-        if(el.offsetLeft < 0 || el.offsetLeft + el.offsetWidth > el.parentElement.clientWidth)
+    for (const el of document.querySelectorAll('.pin,.ring')) {
+        if(el.offsetTop < 0 || el.offsetTop + el.offsetHeight > el.parentElement.clientHeight+1 || el.offsetLeft < 0 || el.offsetLeft + el.offsetWidth > el.parentElement.clientWidth)
             bad.push('标记溢出');
     }
     return Array.from(new Set(bad));
@@ -307,26 +389,32 @@ def check_qr(file, url):
     raise ValueError(f"二维码回读失败：{file.name}，请检查入口或使用更短的官方链接")
 
 
+def launch_browser(pw):
+    options = {}
+    chrome = os.environ.get("POSTER_BROWSER") or shutil.which("google-chrome") or shutil.which("chromium")
+    if not chrome:
+        chrome = next((str(Path(os.environ[k]) / "Google/Chrome/Application/chrome.exe")
+                       for k in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA")
+                       if k in os.environ and (Path(os.environ[k]) / "Google/Chrome/Application/chrome.exe").exists()), None)
+    if chrome:
+        options["executable_path"] = chrome
+    return pw.chromium.launch(**options)
+
+
 def render(d, card, out, final, ident):
     from playwright.sync_api import sync_playwright
     from tempfile import TemporaryDirectory
     stamp = "虚构示例 · 不可发布" if d["demo"] else ""
     if not final:
         stamp = ("虚构示例 · " if d["demo"] else "") + "待确认 " + ident
+    if d.get("source_example"):
+        stamp += " · 引用待核实"
     target = out / (("release-" if final else "preview-") + ident)
     out.mkdir(parents=True, exist_ok=True)
     require(not target.exists(), f"该版已生成：{target}，可直接复用或指定新 --out")
     with TemporaryDirectory(dir=out) as temp, sync_playwright() as pw:
         work = Path(temp)
-        options = {}
-        chrome = os.environ.get("POSTER_BROWSER") or shutil.which("google-chrome") or shutil.which("chromium")
-        if not chrome:
-            chrome = next((str(Path(os.environ[k]) / "Google/Chrome/Application/chrome.exe")
-                           for k in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA")
-                           if k in os.environ and (Path(os.environ[k]) / "Google/Chrome/Application/chrome.exe").exists()), None)
-        if chrome:
-            options["executable_path"] = chrome
-        browser = pw.chromium.launch(**options)
+        browser = launch_browser(pw)
         try:
             page = browser.new_page(viewport={"width": 1080, "height": 1920}, device_scale_factor=2, locale="zh-CN")
             page.route("**/*", lambda route: route.abort())
@@ -359,6 +447,7 @@ def main():
         return
     d = json.loads(path.read_text(encoding="utf-8-sig"))
     # Older briefs can still be used without reading any retired assets.
+    d.pop("details", None)
     d.pop("channels", None)
     d.pop("lookup", None)
     d["media"].pop("side", None)
@@ -370,8 +459,8 @@ def main():
             hint = f" [待核实 {needs[0]}]" if needs and needs[0] not in d["capabilities"] else ""
             print(f"{n:02}. {title}　{desc}{hint}　({k})")
         return
-    validate(d)
-    media = {k: read_image(path.parent, v) for k, v in d["media"].items() if v}
+    validate(d, final=a.command == "export")
+    media = {k: read_image(path.parent, v, d if k in ("intro_image", "avatar") else None) for k, v in d["media"].items() if v}
     card = build(d, media)
     revision = document(card) + LAYOUT + json.dumps(d, ensure_ascii=False, sort_keys=True)
     ident = hashlib.sha256(revision.encode()).hexdigest()[:12]

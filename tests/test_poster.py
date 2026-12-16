@@ -11,6 +11,8 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "metakroma-poster/scripts"))
 import poster as p
+import capture
+from playwright.sync_api import sync_playwright
 
 
 class TestPoster(unittest.TestCase):
@@ -66,10 +68,74 @@ class TestPoster(unittest.TestCase):
         with self.assertRaises(ValueError):
             p.read_image(self.root, "../external.png")
 
-    def test_short_copy_wraps_between_phrases(self):
-        self.assertEqual(p.line_breaks("在家人面前没说完的委屈，可以在这里慢慢说。"),
-                         "在家人面前没说完的委屈，\n可以在这里慢慢说。")
-        self.assertEqual(p.line_breaks("先体验，\n再决定"), "先体验，\n再决定")
+    def test_screenshot_and_excerpt(self):
+        d = self.d
+        d.update(demo=False, url="https://test.invalid/agent", details=True,
+                 qa_topic="人际关系", qa_edited=True, answer_focus="晚点答复你")
+        with self.assertRaisesRegex(ValueError, "真实界面截图"):
+            p.validate(d)
+        d["media"]["intro_image"] = "real.png"
+        with self.assertRaisesRegex(ValueError, "真实头像"):
+            p.validate(d, final=True)
+        d["media"]["avatar"] = "real-avatar.png"
+        p.validate(d, final=True)
+        card = p.build(d, {"intro_image": "real.png", "avatar":"real-avatar.png"})
+        self.assertIn("real-avatar.png", card)
+        self.assertIn("点击查看小禾原话", card)
+        self.assertIn("引用图标示意", card)
+        self.assertIn('class="source-guide"', card)
+        self.assertLess(card.index("real.png"), card.index("人际关系 · 问答节选 · AI 整理"))
+        self.assertNotIn('class="bar"', card)
+        self.assertNotIn('<small>', card)
+        self.assertNotIn("说不清哪里难受", card)
+        self.assertIn("<mark>晚点答复你</mark>", card)
+        d["answer_focus"] = "杜撰的内容"
+        with self.assertRaisesRegex(ValueError, "answer_focus"):
+            p.validate(d)
+        d.update(answer_focus="", source_example=True)
+        d["media"]["qa_image"] = "example.png"
+        with self.assertRaisesRegex(ValueError, "qa_image"):
+            p.validate(d)
+        d["qa_edited"] = False
+        p.validate(d)
+        with self.assertRaisesRegex(ValueError, "示意"):
+            p.validate(d, final=True)
+
+    def test_capture_is_bound_to_agent(self):
+        file = self.root / "ui.png"
+        Image.new("RGB", (700, 660), "#ededff").save(file)
+        data = file.read_bytes()
+        name = "intro-" + p.shot_digest(self.d, data) + ".png"
+        file.rename(self.root / name)
+        p.read_image(self.root, name, self.d)
+        for key in ("agent", "url"):
+            wrong = {**self.d, key:self.d[key]+"2"}
+            with self.assertRaisesRegex(ValueError, "不匹配"):
+                p.read_image(self.root, name, wrong)
+        with self.assertRaisesRegex(ValueError, "编号不符"):
+            capture.check_destination("https://test.invalid/?agentId=1", "https://test.invalid/?agentId=2")
+
+    def test_adaptive_capture(self):
+        from io import BytesIO
+        with sync_playwright() as pw:
+            browser = p.launch_browser(pw)
+            try:
+                page = browser.new_page(viewport={"width": 400, "height": 900}, device_scale_factor=3)
+                heights = []
+                for i, name in enumerate(("练习室", "学习室")):
+                    page.set_content("<style>div{padding:8px;font-size:16px}</style>"
+                                     + f"<h2>{name}</h2>" + "<div>这里是简介。</div>" * (1+i)
+                                     + "<div>怎么开口提问？</div><div>未订阅</div><div>发送</div>")
+                    data, _ = capture.capture(page, {"agent":name})
+                    with Image.open(BytesIO(data)) as im:
+                        self.assertEqual(im.width, 1200)
+                        heights.append(im.height)
+                        self.assertLess(im.height, page.get_by_text("未订阅").bounding_box()["y"]*3+24)
+                self.assertGreater(heights[1], heights[0])
+                with self.assertRaisesRegex(ValueError, "全名"):
+                    capture.capture(page, {"agent":"不匹配"})
+            finally:
+                browser.close()
 
     def test_specialties(self):
         self.assertNotIn("channels", self.d)
@@ -135,9 +201,13 @@ class TestPoster(unittest.TestCase):
                 self.assertEqual(im.size, size)
         # A generic swatch exercises the optional portrait branch without a real person's photo.
         Image.new("RGB", (460, 600), "#77553a").save(self.root / "sample.png")
-        self.d.update(channels=["wechat", "xhs"], selected="specific ask context feel action low".split(),
-                      details=True, media={"portrait": "sample.png", "side": "not-needed.png"}, bio=["练习沟通"])
-        self.assertEqual([f.name for f in self.run_cli("preview").iterdir()], ["poster.png"])
+        self.d.update(demo=False, url="https://test.invalid/agent", channels=["wechat", "xhs"], selected="specific ask context feel action low".split(),
+                      details=True, media={"portrait": "sample.png", "avatar":"sample.png", "intro_image":"sample.png", "side": "not-needed.png"}, bio=["练习沟通"])
+        self.d.update(qa_edited=True, qa_topic="人际关系", answer_focus="晚点答复你")
+        folder = self.run_cli("preview")
+        self.assertEqual([f.name for f in folder.iterdir()], ["poster.png"])
+        exported = self.run_cli("export", "--confirm", folder.name.split("-")[-1])
+        self.assertEqual([f.name for f in exported.iterdir()], ["poster.png"])
         self.d["custom"] = {"feel": ["过长" * 80, ""]}
         with self.assertRaisesRegex(ValueError, "排版超出"):
             self.run_cli("preview")
