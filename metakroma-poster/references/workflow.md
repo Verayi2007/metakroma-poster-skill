@@ -16,7 +16,7 @@ python scripts/poster.py init ../work/brief.json --category emotion
 python scripts/poster.py choices ../work/brief.json
 ```
 
-分类为 emotion、exam、consult 或 general。演练时使用 `init ../practice/brief.json --demo`，会生成虚构内容和示例域名，导出也带“不可发布”标记。正式项目另建稿件。用 UTF-8 编辑 JSON，不覆盖已有输入文件。
+分类为 emotion、exam、consult 或 general。演练时使用 `init ../practice/brief.json --demo`，会生成虚构内容和示例域名，导出也带“不可发布”标记。正式项目另建稿件。用 UTF-8 编辑 JSON，不覆盖已有输入文件。只给智能体名称时，也可跳到第 2 节末尾，用 `creator.py` 一次完成检索和取图并生成 `brief.json`。
 
 | 字段 | 如何填写 |
 | --- | --- |
@@ -60,6 +60,14 @@ python scripts/capture.py ../work/brief.json
 4. 下半区默认使用同一智能体的问答文字，附真实头像、紫色提问气泡、白色回答框、链条符号、指向链条的箭头、“点击查看某某原话”和操作图标。分隔栏说明“引用图标示意”。使用完整问答截图时，检查图中已保留对应提示，避免重复叠加。缺少头像或引导的原图改用文字节选和当前头像。保留原回答作为核对依据。
 5. 来源标记只描述真实界面的操作，静态海报无法点击。逐条核实引用对应关系。未经核实不得将 AI 整理稿当作博主逐字原话，也不得在正式图中选用“答案可查证”。
 
+### 只给智能体名称时
+
+```sh
+python scripts/creator.py ../work/brief-dir --agent "智能体全名"
+```
+
+工具在公开页按名称检索，唯一精确匹配会写入 `../work/brief-dir/brief.json`，并保存真实界面和头像。出现同名或近似结果时，终端会列出候选名称、简介和 `key`；核对后带上 `--match KEY` 重跑。它只负责检索和取图，代表问答、能力、`qa_topic`、博主短名等仍需按本文和[选材与文案](editorial.md)核实填写。不要凭名称或标签猜能力；页面需要登录、名称不一致或找不到完整问题列表时，停止自动取图。
+
 ## 3. 编辑与排序
 
 填好当前智能体资料和能力后重跑 choices。核对第一行擅长方向和候选顺序。没有明示标签时，按[选材与文案](editorial.md)读取简介和代表内容，提炼后写入 topics。init 只给出初始推荐，不会覆盖已经选择的顺序。向博主列出可选宣传语，编号映射到实际键。以下是局部示例，需合并进完整稿件。假设已核实知识库、追问和当前上下文。
@@ -81,6 +89,16 @@ python scripts/capture.py ../work/brief.json
 
 右栏只排图标和标题。候选说明仅用于审稿，旧稿的 `details` 已停用。提问标注用 `quick`，优先检查取图工具建议的实际坐标。可加 `width` 和 `height`，分别表示圈选框占图宽、图高的比例，此时 x、y 是右边缘中点。`detail` 指普通提示，`source` 仅用于问答原图中已验证的引用位置，需同时核实 `citations`。
 
+### 本机选稿表单
+
+先运行 `python scripts/poster.py choices <brief.json>`，把 4～6 个选项键按最终推荐顺序同时写入 `ai_recommended` 和 `selected`，再启动：
+
+```sh
+python scripts/form.py ../work/creator-a --brief ../work/creator-a/brief.json --open
+```
+
+页面按三步让博主确认智能体名称、上传照片和简介、选排宣传语。只能选择当前能力已核实的 4～6 条，可改写、增删和排序。保存后界面和终端会给出新的 `brief-<编号>.json`，后续只用新稿。照片只存在任务目录，不传给模型；更换智能体名称会清空旧照片和简介。没有准备 `ai_recommended` 时，界面会按规则初选，不会显示“AI 推荐”。
+
 ## 4. 预览和导出
 
 ```sh
@@ -88,6 +106,6 @@ python scripts/poster.py preview ../work/brief.json
 python scripts/poster.py export ../work/brief.json --confirm VERSION
 ```
 
-第一条命令会显示 output/preview- 后面带 12 位编号的路径。检查 `poster.png`（1080 × 1920）后向博主展示。**等博主确认该稿**再用实际编号替换 VERSION。两步使用相同的 --out 目录。不得把自动渲染通过视作博主确认。已存在同版本时复用，想保留多套独立结果可指定新的 --out 再走两步。
+第一条命令会显示 output/preview- 后面带 12 位编号的路径。检查 `poster.png`（1080 × 1920）后向博主展示。**等博主确认该稿**再用实际编号替换 VERSION。两步使用相同的 --out 目录。用表单保存的新稿 `brief-<编号>.json` 可直接放在这两个命令里，不需要重新合并字段。不得把自动渲染通过视作博主确认。已存在同版本时复用，想保留多套独立结果可指定新的 --out 再走两步。
 
 正式目录 `output/release-VERSION/` 只生成一张 `poster.png`（2160 × 3840）。校对稿留在 `output/preview-VERSION/`，不要随正式稿一起交付。修改时回到原始资料和 brief.json，重新预览。素材、文案、擅长方向或顺序变化后，旧编号不再有效。

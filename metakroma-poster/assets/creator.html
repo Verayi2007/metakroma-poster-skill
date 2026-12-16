@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>生成智能体海报 · 元知图</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#26233b;background:radial-gradient(ellipse at 85% 0,#fff1c2,transparent 40%),radial-gradient(ellipse at 12% 98%,#e5e2ff,transparent 50%),#f7f6fb;min-height:100vh;font:15px/1.55 "Microsoft YaHei","PingFang SC",sans-serif}
+main{max-width:1080px;margin:auto;padding:36px 24px}
+header,.line,.end,.row,.identity,.upload{display:flex;align-items:center;gap:12px}
+header{margin-bottom:23px;justify-content:space-between}
+h1,h2,p{margin:0}
+h1{font-size:30px;letter-spacing:.8px;margin-bottom:4px}
+h2{font-size:19px;display:flex;align-items:center;gap:10px;margin-bottom:16px}
+small,p{font-size:14px;color:#6b697f}
+.num{font-size:13px;font-weight:700;color:#5942c4;background:#eeeaff;border-radius:10px;padding:4px 9px}
+.brand{font-size:18px;font-weight:bold;letter-spacing:2px;white-space:nowrap}
+.brand span{color:#6447cf;font-size:21px}
+.grid{display:grid;grid-template-columns:1fr 1.18fr;gap:20px;align-items:start}
+section{background:#fff;border:1px solid #eae7f2;border-radius:22px;padding:25px;box-shadow:0 10px 35px #37277808;min-width:0}
+section+section{margin-top:16px}
+button,input,textarea{font:inherit;color:inherit;border:1px solid #dcd9e9;border-radius:11px;min-width:0}
+button{flex:none;cursor:pointer;padding:10px 16px;background:white;white-space:nowrap;transition:.15s}
+button:disabled{opacity:.42;cursor:default}
+button:hover:not(:disabled){background:#f5f3ff;border-color:#998ae1}
+button.primary{background:#5944c9;border-color:#5944c9;color:white;font-weight:bold}
+button.primary:hover:not(:disabled){background:#4936b6}
+#agent{flex:1;width:auto}
+input,textarea{padding:11px 12px;width:100%;background:#fcfbfe}
+textarea{resize:vertical;margin-top:9px}
+:focus-visible{outline:3px solid #d0c8ff}
+.identity{margin-top:18px;align-items:flex-start}
+.identity img{width:52px;height:52px;border-radius:50%}
+.identity div{flex:1;min-width:0;overflow-wrap:anywhere}
+.identity small{display:block;margin-top:5px;word-break:keep-all;overflow-wrap:anywhere}
+.link{font-size:14px;color:#5a43c4;border:none;background:none;padding:4px}
+.upload{margin:4px 0 14px}
+#photoButton{width:82px;height:98px;color:#5944c9;background:#f8f7ff;border:1px dashed #bfb3ee;font-size:25px;padding:0;overflow:hidden;flex:none}
+#photoButton img{width:100%;height:100%;object-fit:cover}
+.upload p{font-size:13px;margin-top:4px}
+.between,.end{justify-content:space-between}
+.between h2{margin-bottom:0}
+#count{font-size:15px;color:#5341bf;font-weight:bold}
+#hint{margin:12px 0 14px}
+.row{margin:7px 0;padding:10px;background:#f6f4ff;border-radius:12px;gap:5px}
+.row b{font-size:13px;color:#6a55c8;min-width:21px;text-align:center}
+.row span{flex:1;font-weight:600;overflow-wrap:anywhere}
+.row button{padding:0;font-size:18px;width:31px;height:32px;border:0;background:transparent}
+.row button:hover:not(:disabled){background:#e9e5ff}
+.row button.pen{font-size:14px;color:#5944c9;width:36px}
+#more{display:flex;flex-wrap:wrap;gap:8px;max-height:178px;overflow:auto;margin:10px 0}
+#more button{padding:7px 11px;font-size:14px;border-radius:20px}
+#more button:before{content:"＋ ";color:#5944c9}
+.hairline{border-top:1px solid #edebf3;margin:18px 0 14px;padding-top:14px}
+.end{margin-top:18px}
+#status,#notice{font-size:14px;color:#5341bf;overflow-wrap:anywhere}
+#status:not(:empty){margin-top:12px}
+#matches button{display:block;white-space:normal;text-align:left;width:100%;margin-top:9px}
+#matches small{display:block}
+#empty{text-align:center;padding:86px 14px;background:#faf9fd;border-radius:17px}
+#empty svg{display:block;margin:0 auto 14px}
+[hidden]{display:none!important}
+dialog{border:0;border-radius:18px;width:min(490px,95vw);padding:20px}
+dialog::backdrop{background:#23203277}
+dialog img{width:100%;display:block;margin:12px 0}
+@media(max-width:840px){.grid{grid-template-columns:1fr;gap:14px}main{padding:22px 13px}section{padding:18px}h1{font-size:25px}.brand{display:none}.row{font-size:14px;padding:7px;gap:2px}.row button{width:28px}.end{flex-wrap:wrap}#empty{padding:24px 12px}}
+</style></head><body><main>
+<header><div><h1>生成智能体海报</h1><p>找到你的智能体，选出最想让粉丝看到的几句话。</p></div><div class="brand"><span>✦</span> 元知图</div></header>
+<div class="grid">
+<div>
+<section>
+<h2><span class="num">01</span><label for="agent">智能体名称</label><small>必填</small></h2>
+<form class="line" id="search"><input id="agent" required maxlength="100" autocomplete="off" placeholder="输入已发布的智能体名称"><button class="primary" id="lookup">查找智能体</button></form>
+<div id="status" role="status"></div><div id="matches"></div>
+<div id="profile" class="identity" hidden><img id="avatar" alt=""><div><strong id="name"></strong><small id="topics"></small></div><button class="link" id="inspect">查看截图</button></div>
+</section>
+<section>
+<h2><span class="num">02</span>照片与个人简介 <small>选填</small></h2>
+<div class="upload"><input type="file" id="photo" accept="image/jpeg,image/png,image/webp" hidden>
+<button id="photoButton" aria-label="选择一张个人照片">＋</button><div><b>上传个人照片</b><p>建议使用清晰的正面照。留空时使用简洁版。</p><button id="remove" class="link" hidden>移除照片</button></div></div>
+<label for="bio">个人简介</label><textarea id="bio" rows="3" maxlength="90" placeholder="可填写身份、经历或专业背景，最多三行"></textarea>
+<p>照片和简介可分别填写，也可以都留空。</p>
+</section></div>
+<section>
+<div class="line between"><h2><span class="num">03</span>选择宣传语</h2><span id="count">选 4～6 条</span></div>
+<p id="hint">选好智能体后，会先为你推荐几条适合的宣传语。</p>
+<div id="empty"><svg width="108" height="88" viewBox="0 0 108 88" aria-hidden="true"><circle cx="74" cy="31" r="29" fill="#ffe08b"/><rect x="9" y="14" width="72" height="63" rx="13" fill="#ece8ff" stroke="#8974de" stroke-width="2"/><path d="M27 32H61M27 45H56M27 58H47" stroke="#6950d1" stroke-width="4" stroke-linecap="round"/></svg><p>推荐内容和可选宣传语会显示在这里</p></div>
+<div id="editor" hidden>
+<div id="chosen"></div>
+<div class="line between hairline"><b>更多宣传语</b><button class="link" id="reset">恢复推荐顺序</button></div>
+<div id="more"></div><p>点击添加。用 ↑ ↓ 调整顺序，× 移除。</p>
+</div>
+<div class="end"><span id="notice" role="status"></span><button class="primary" id="save" disabled>确认宣传语，保存选稿</button></div>
+</section></div>
+<dialog id="picture"><div class="line between"><b>智能体真实界面</b><button id="close" class="link">关闭</button></div><img id="screen" alt="本次智能体的界面截图"></dialog>
+<dialog id="edit"><form id="modify"><h2>修改宣传语</h2><input id="word" required maxlength="24" aria-label="宣传语"><div class="end"><button type="button" id="cancel">取消</button><button class="primary">确定</button></div></form></dialog>
+<script>
+const $=id=>document.getElementById(id), initial=/*CURRENT*/null;
+let model, selected=[], edits={}, image='', editing, busy=false, reading=0, pending=false;
+const text=k=>edits[k]??model.options.find(o=>o.id===k).title;
+const el=(tag,t)=>{const e=document.createElement(tag);e.textContent=t;return e};
+function button(t,fn,label=t){const b=el('button',t);b.type='button';b.onclick=fn;b.setAttribute('aria-label',label);return b}
+async function request(action,data){
+ const r=await fetch(location.href,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...data})});
+ const v=await r.json();if(!r.ok)throw new Error(v.error||'请求未完成');return v
+}
+function valid(){ $('save').disabled=busy||pending||!model||selected.length<4||selected.length>6 }
+function draw(){
+ $('notice').textContent='';$('chosen').replaceChildren();$('more').replaceChildren();
+ $('count').textContent='已选 '+selected.length+' / 6';
+ selected.forEach((k,i)=>{
+  const row=el('div','');row.className='row';
+  const move=n=>{[selected[i],selected[i+n]]=[selected[i+n],selected[i]];draw()};
+  const up=button('↑',()=>move(-1),'上移'+text(k)),dn=button('↓',()=>move(1),'下移'+text(k));
+  up.disabled=!i;dn.disabled=i===selected.length-1;
+  const pen=button('编辑',()=>{editing=k;$('word').value=text(k);$('edit').showModal()},'编辑'+text(k));pen.className='pen';
+  row.append(el('b',i+1),el('span',text(k)),pen,up,dn,button('×',()=>{selected.splice(i,1);draw()},'移除'+text(k)));
+  $('chosen').append(row)
+ });
+ for(const o of model.options)if(!selected.includes(o.id)){
+  const b=button(text(o.id),()=>{selected.push(o.id);draw()});b.disabled=selected.length>=6;b.title=o.reason;$('more').append(b)
+ }
+ if(selected.length<4)$('notice').textContent='还需选择 '+(4-selected.length)+' 条';
+ valid()
+}
+function show(m){
+ model=m;edits={};selected=[...m.selected];$('agent').value=m.agent;
+ $('profile').hidden=$('editor').hidden=false;$('empty').hidden=true;
+ $('name').textContent=m.agent;$('topics').textContent=m.topics.join(' · ')||m.intro;
+ $('avatar').hidden=!m.media.avatar;if(m.media.avatar)$('avatar').src=m.media.avatar;
+ $('screen').src=m.media.intro_image;
+ $('hint').textContent=(m.source==='ai'?'AI 为你推荐了 ':'按智能体内容初选了 ')+m.recommended.length+' 条。可修改并排序，海报会按以下顺序展示。';
+ if(m.bio)$('bio').value=m.bio;
+ if(m.media.portrait){image=m.media.portrait;const img=el('img','');img.src=image;img.alt='个人照片';$('photoButton').replaceChildren(img);$('remove').hidden=false}
+ draw()
+}
+function clearSelection(){
+ model=null;selected=[];$('profile').hidden=$('editor').hidden=true;$('empty').hidden=false;
+ $('hint').textContent='选好智能体后，会先为你推荐几条适合的宣传语。';
+ $('count').textContent='选 4～6 条';$('matches').replaceChildren();$('status').textContent=$('notice').textContent='';valid()
+}
+function clearPhoto(){reading++;pending=false;image='';$('photo').value='';$('photoButton').textContent='＋';$('remove').hidden=true;valid()}
+async function search(match){
+ if(busy||!$('agent').value.trim())return;
+ if(model&&model.agent===$('agent').value.trim()){ $('inspect').click();return }
+ clearSelection();busy=true;$('lookup').disabled=$('agent').disabled=true;valid();
+ $('status').textContent='正在查找智能体并截取使用界面…';
+ try{
+  const data=await request('search',{agent:$('agent').value.trim(),match});
+  $('status').textContent='';
+  if(data.matches){
+   $('status').textContent='请选择你的智能体';
+   for(const m of data.matches){const b=button(m.name,()=>search(m.key));b.append(el('small',m.intro));$('matches').append(b)}
+  }else show(data)
+ }catch(e){$('status').textContent=e.message}
+ finally{busy=false;$('lookup').disabled=$('agent').disabled=false;valid()}
+}
+$('search').onsubmit=e=>{e.preventDefault();search()};
+$('agent').oninput=()=>{if(model){clearPhoto();$('bio').value=''}clearSelection()};
+$('inspect').onclick=()=>$('picture').showModal();$('close').onclick=()=>$('picture').close();
+$('cancel').onclick=()=>$('edit').close();
+$('modify').onsubmit=e=>{e.preventDefault();if(!$('word').value.trim())return;edits[editing]=$('word').value.trim();$('edit').close();draw()};
+$('reset').onclick=()=>{selected=[...model.recommended];draw()};
+$('photoButton').onclick=()=>$('photo').click();$('remove').onclick=clearPhoto;
+$('photo').onchange=()=>{
+ const f=$('photo').files[0];if(!f)return;
+ if(f.size>24*1024*1024||!['image/jpeg','image/png','image/webp'].includes(f.type)){clearPhoto();$('notice').textContent='请选择 24 MB 内的 JPG、PNG 或 WebP';return}
+ const id=++reading,r=new FileReader();pending=true;valid();
+ r.onload=()=>{if(reading!==id)return;image=r.result;const img=el('img','');img.src=image;img.alt='写真预览';$('photoButton').replaceChildren(img);$('remove').hidden=false;pending=false;valid()};
+ r.onerror=()=>{if(reading===id)clearPhoto()};r.readAsDataURL(f)
+};
+$('save').onclick=async()=>{
+ busy=true;valid();$('notice').textContent='保存中…';
+ try{const done=await request('save',{key:model.key,selected,bio:$('bio').value,edits,photo:image});$('notice').textContent='选稿已保存（'+done.saved+'），可继续制作海报。'}
+ catch(e){$('notice').textContent=e.message}
+ finally{busy=false;valid()}
+};
+if(initial)show(initial);
+</script></body></html>

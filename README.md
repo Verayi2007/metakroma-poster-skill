@@ -1,8 +1,8 @@
 # 元知图 · 博主智能体海报
 
-用一个已发布的 AI 智能体、一段有代表性的问答和一个直达链接，做一张粉丝能看懂、能扫码体验的竖版海报。博主可以在 Codex 对话里挑选和修改文案，确认预览后拿到 **一张 2160 × 3840 的 PNG**。
+用一个已发布的 AI 智能体、一段有代表性的问答和一个直达链接，做一张粉丝能看懂、能扫码体验的竖版海报。博主可以在 Codex 对话里挑选和修改文案，也可以在本机选稿表单里上传照片、填写简介、选排宣传语，确认预览后拿到 **一张 2160 × 3840 的 PNG**。
 
-[直接开始](#直接开始) · [准备素材](#准备素材) · [擅长方向与版式](#擅长方向与版式) · [宣传语清单](#宣传语清单) · [安装与试跑](#安装与试跑) · [正式出图](#正式出图) · [常见问题](#常见问题)
+[直接开始](#直接开始) · [准备素材](#准备素材) · [擅长方向与版式](#擅长方向与版式) · [宣传语清单](#宣传语清单) · [安装与试跑](#安装与试跑) · [只凭名称查找](#只凭名称查找) · [三步选稿表单](#三步选稿表单) · [正式出图](#正式出图) · [常见问题](#常见问题)
 
 ## 一张海报里有什么
 
@@ -33,6 +33,8 @@
 > 把「按你的情况分析」移到第一位，最后一条换成「帮你想好怎么开口」。截图和标题保持原样，再给我看一版。
 
 **确认时**，回复“就按刚才这版出正式图”。如果同时在看多个版本，请带上预览图右下方的 12 位编号。改过文案、素材或顺序后，先看新预览再确认。
+
+想自己上传照片、填写简介并选排宣传语，可以用[三步选稿表单](#三步选稿表单)。
 
 ## 准备素材
 
@@ -66,7 +68,7 @@
 - **写真版**保留右上角拱形人像，可叠加博主确认的简介。仅提供照片也能使用。
 - **简洁版**在没有照片时显示文字简介。两项都未提供时，使用暖阳图形。
 - 两版共用暖黄、暖白和紫色。右栏保留图标和大字。若有具体场景，宣传语与问答节选应彼此呼应。
-- 每次正式交付只有一张海报。不附带小红书三连图，也不自动发布或嵌入官网。
+- 每次正式交付只有一张海报。不附带小红书三连图，也不自动发布；官网集成按[三步选稿表单](#三步选稿表单)的接入说明由平台后端完成。
 
 ## 宣传语清单
 
@@ -164,6 +166,58 @@ python metakroma-poster/scripts/poster.py preview ../metakroma-readme-demo/brief
 
 成功后，终端会显示预览目录。打开里面的 `poster.png`，核对“人际关系 · 情绪困扰 · 自我探索”和四条宣传语。示例地址仅用于测试二维码，演示稿即使导出也保留“虚构示例 · 不可发布”。重复演练时可直接使用原稿，或为新稿另选目录。
 
+## 只凭名称查找
+
+只拿到智能体全名时，可以让工具在元知图公开页按名称检索，再自动打开结果页、核查名称并截取当前界面和头像。全程不登录、不提交提问。
+
+```sh
+python metakroma-poster/scripts/creator.py ../work/creator-a --agent "智能体全名"
+```
+
+将 `../work/creator-a` 换成本次任务的独立目录。工具行为如下：
+
+- 找到唯一精确匹配时，会在该目录写入 `brief.json`，并把真实界面和头像保存到同一目录。之后按[正式出图](#正式出图)的字段说明，在同一份稿件里补齐代表问答、能力和博主资料，再预览。
+- 出现同名或近似结果时，终端会列出候选名称、简介和 `key`。核对后带上 `key` 重跑：
+
+  ```sh
+  python metakroma-poster/scripts/creator.py ../work/creator-a --agent "智能体全名" --match KEY
+  ```
+
+- 这一步只负责检索和取图。分类与初始宣传语按公开内容生成；代表问答、`answer`、`qa_topic`、`capabilities`、博主短名等仍需按[选材与文案](metakroma-poster/references/editorial.md)核实填写，不能凭名称推断能力。
+- 页面需要登录、名称不一致、找不到完整问题列表或布局异常时，停止自动取图，改用获准使用的真实截图和头像。详细命令见[本地操作指南](metakroma-poster/references/workflow.md)。
+
+## 三步选稿表单
+
+`scripts/form.py` 提供一个只在本机打开的三步界面，交互和后续官网页面保持一致：
+
+1. 填写智能体名称（必填）。后端在公开页检索并生成界面截图；同名结果由用户按简介选定。
+2. 上传个人照片、填写个人简介（都可留空）。
+3. 在 AI 推荐的基础上选择、改写、增删和排序 4～6 条宣传语，保存选稿。
+
+在仓库根目录启动：
+
+```sh
+python metakroma-poster/scripts/form.py ../work/creator-a --brief ../work/creator-a/brief.json --open
+```
+
+终端会打印一个带随机路径的本机地址，页面只允许该地址访问。`--brief` 可带入已经核对的稿件和图片；不带时在页面里输入名称重新检索。
+
+**AI 推荐怎么来。** 在本机 Skill 流程里，先运行 `choices`，由助手选出当前智能体最重要的 4～6 条，把同样的顺序写入 `brief.json` 的 `ai_recommended` 和 `selected`，再启动表单；界面会显示“AI 为你推荐了 N 条”。没有 AI 推荐时，工具会按规则初选，并显示“按智能体内容初选了 N 条”。官网后端要在检索后生成排行时，可以给 `form.Session` 传 `rank` 回调，或在 `lookup` 后调用 `creator.apply_recommendations`。
+
+**保存之后。** 界面会显示新的 `brief-<编号>.json`，终端也会打印保存路径。继续预览和导出时使用这份新稿，不要再使用启动表单时的旧稿。上传的照片只会写入本机任务目录；更换智能体名称会清空之前上传的照片和简介；照片不会发送给模型，也不会提交到仓库。
+
+**已核实的约束。** 只能选择当前能力已核实的宣传语；少于 4 条或多于 6 条都不能保存；个人简介最多三行；照片支持 24 MB 以内的 JPG、PNG 或 WebP。`form.py` 是单用户本机工具，不处理登录、账号和公网部署。
+
+### 官网接入（给 CTO）
+
+仓库提供的是本机参考实现，官网按钮、账号体系和页面托管由平台后端接入。保持同样的三步即可：
+
+- **界面**：参考 [creator.html](metakroma-poster/assets/creator.html) 的布局、移动端适配和选择/排序交互，把请求接到官网自己的后端。
+- **名称检索和取图**：后端调用 [creator.py](metakroma-poster/scripts/creator.py) 的 `lookup(agent, folder, chosen)`。返回 `matches` 时让用户按简介选择，再用对应 `key` 重试；返回 `draft` 时继续。`lookup` 只访问公开页面，不登录、不提交提问。
+- **AI 推荐**：把 `creator.rank_input(d)` 返回的公开字段和可用宣传语发给官网自己的模型，要求只返回 4～6 个选项 id 的有序列表，再用 `creator.apply_recommendations(d, ranked)` 校验写入。不要把上传的照片或简介放进模型请求。
+- **保存与出图**：用 `creator.personalize(d, selected, bio, portrait)` 和 `form.save_photo` 校验并落盘，生成和 `brief.json` 同结构的稿件及相对路径素材；后续直接调用 `poster.py preview` / `export`。代表问答、能力等仍需先用官网的 AI 或人工流程补齐。
+- **生产化**：本机表单的随机路径、Host/Origin 校验和 CSP 只用于本机；官网还需要登录态、限流、文件存储与清理、并发取图隔离。不要把本机表单地址直接暴露到公网。
+
 ## 正式出图
 
 每位博主、每个智能体各建一个目录。以下命令从仓库根目录执行。将 `../work/creator-a/` 换成本次任务的目录，存放在代码仓库外。不要提交私人对话、照片、登录信息或尚未发布的稿件。
@@ -174,7 +228,7 @@ python metakroma-poster/scripts/poster.py preview ../metakroma-readme-demo/brief
 python metakroma-poster/scripts/poster.py init ../work/creator-a/brief.json --category emotion
 ```
 
-可选分类有 `emotion`（心理情感）、`exam`（考研学习）、`consult`（专业咨询）、`general`（通用）。分类决定候选项与推荐顺序。真正的擅长方向由当前智能体资料决定。
+可选分类有 `emotion`（心理情感）、`exam`（考研学习）、`consult`（专业咨询）、`general`（通用）。分类决定候选项与推荐顺序。真正的擅长方向由当前智能体资料决定。如果已经用[只凭名称查找](#只凭名称查找)生成了 `brief.json`，直接编辑那份稿件继续，不要再运行 `init`。
 
 在生成的 UTF-8 稿件中填写 `name`（博主短名）、`agent`（页面显示的智能体全名）、`url`（公开 HTTPS 直达页），再填好准备展示的 `question` 和对应 `answer`。使用原图时也保留这两项，方便文字核对。正式建稿时不要加 `--demo`。
 
@@ -224,6 +278,8 @@ python metakroma-poster/scripts/poster.py choices ../work/creator-a/brief.json
 | 使用原问答图 | 把含头像和完整问答的图片填入 `media.qa_image`，检查引用图标与说明。原图会覆盖文字排版，图内缺少必要信息时改用文字节选 |
 | 截图圈注 | 核对 `capture.py` 建议的相对位置后写入 `annotations`。最多三处。使用真实引用标记前应点开核实。文字节选上的链条图案标为“引用图标示意” |
 
+需要博主自己选稿时，先按[三步选稿表单](#三步选稿表单)准备好 AI 推荐再启动表单。表单保存的 `brief-编号.json` 已经包含新的照片、简介和顺序，之后直接用它预览。
+
 更多可选字段、图片格式与标注方法见[本地操作指南](metakroma-poster/references/workflow.md)。其中的命令从技能目录执行，路径比本页少一层 `metakroma-poster/`。
 
 ### 4. 看预览，再导出
@@ -231,6 +287,8 @@ python metakroma-poster/scripts/poster.py choices ../work/creator-a/brief.json
 ```sh
 python metakroma-poster/scripts/poster.py preview ../work/creator-a/brief.json
 ```
+
+如果博主用表单保存了新稿，把命令中的 `brief.json` 换成新的 `brief-<编号>.json`。
 
 打开 `output/preview-编号/poster.png`（1080 × 1920）。逐项检查后发给博主确认。
 
@@ -252,18 +310,23 @@ python metakroma-poster/scripts/poster.py export ../work/creator-a/brief.json --
 | 遇到的情况 | 处理办法 |
 | --- | --- |
 | 文件已经存在 | 继续编辑已有稿件，或为另一位博主新建独立目录 |
+| 只记得智能体名称 | 用 `creator.py --agent "名称"` 检索；出现多个候选时按简介核对，并带 `--match` 重跑。仍找不到时让博主核对全名或提供直达链接 |
 | 头像黑屏、名称不匹配、页面无法访问 | 检查公开直达链接和全名。等待页面正常加载，必要时使用授权截图和真实头像 |
 | 截图末行被裁切 | 换一个更靠前的完整问题，使用 `--end-text` 重试，再检查标注位置 |
 | 自动截图与当前智能体不匹配 | 保留自动生成的文件名。更换智能体或入口后重新取图，避免沿用上次素材 |
 | 引用或试用条件待核实 | 对照对应页面。没有依据时更换卖点，去掉未核实的次数。标记了 `source_example` 的待核实参考稿不能正式导出 |
 | 排版超出范围 | 缩短标题和节选，减少重复信息，保持问题和回答含义完整 |
 | 确认编号不符 | 检查当前稿件、素材、预览目录和 `--out` 是否一致。内容有变化时重新预览 |
+| 表单没有显示“AI 推荐” | 启动表单前，把选好的 4～6 条同时写入 `ai_recommended` 和 `selected`；官网后端可以在检索后通过 `rank` 回调接入模型 |
+| 表单保存后该用哪份稿件 | 使用界面显示的 `brief-编号.json`。启动表单时的旧稿不含本次照片、简介和排序 |
+| 换智能体后照片或简介还在 | 本机表单修改名称时会清空。官网接入也应在切换智能体时重置照片、简介和已选宣传语 |
 | 二维码回读失败 | 使用该智能体可公开访问的更短直达链接，重新出图并用手机验证 |
 
 ## 维护与测试
 
 - [SKILL.md](metakroma-poster/SKILL.md) 规定取材、选稿、确认和交付流程。
-- [capture.py](metakroma-poster/scripts/capture.py) 负责访问公开页和截取素材。[poster.py](metakroma-poster/scripts/poster.py) 负责校验、离线排版及导出。
+- [capture.py](metakroma-poster/scripts/capture.py) 负责访问公开页和截取素材。[poster.py](metakroma-poster/scripts/poster.py) 负责校验、离线排版及导出。[creator.py](metakroma-poster/scripts/creator.py) 负责按名称检索公开页并生成草案。
+- [form.py](metakroma-poster/scripts/form.py) 和 [creator.html](metakroma-poster/assets/creator.html) 提供三步选稿的本机实现和官网参考界面。
 - [warm.css](metakroma-poster/assets/warm.css) 控制版式、字体、颜色和圈注。[values.json](metakroma-poster/assets/values.json) 管理候选标题、选稿解释、能力条件和各领域推荐顺序。
 - 新增领域时，在 `profiles` 中填写 `label`、`features` 和 `order`。改动后检查候选键、能力条件及 4～6 条标题的排版。
 
@@ -271,4 +334,4 @@ python metakroma-poster/scripts/poster.py export ../work/creator-a/brief.json --
 python -m unittest discover -s tests -v
 ```
 
-测试使用虚构内容和本地页面。更改线上取图逻辑后，另挑简介长短不同、问题排列不同的授权页面核对。不要把实际博主的素材放进测试目录。
+测试使用虚构内容和本地页面，名称检索在测试中替换成本地样例。更改线上取图逻辑后，另挑简介长短不同、问题排列不同的授权页面核对。不要把实际博主的素材放进测试目录。

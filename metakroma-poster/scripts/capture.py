@@ -158,6 +158,34 @@ def check_destination(url, landed):
                 "跳转后智能体编号不符，已停止取图")
 
 
+def snapshot(page, d, end_text="", expand=True):
+    name = re.compile(r"^\s*@?" + re.escape(d["agent"].strip()) + r"\s*$")
+    page.get_by_text(name).first.wait_for(state="visible", timeout=15000)
+    page.wait_for_timeout(1100)
+    check_destination(d["url"], page.url)
+    wait_for_profile(page)
+    photo = page.locator(".agent-card-avatar")
+    avatar = None
+    if photo.count() == 1 and photo.is_visible():
+        avatar = read_avatar(page, photo)
+    data, mark = capture(page, d, end_text, expand)
+    check_destination(d["url"], page.url)
+    return data, avatar, mark
+
+
+def save_capture(folder, d, data, avatar):
+    files = {}
+    for key, prefix, pixels in (("intro_image", "intro", data), ("avatar", "avatar", avatar)):
+        if not pixels:
+            continue
+        file = folder / f"{prefix}-{shot_digest(d, pixels)}.png"
+        if not file.exists():
+            file.write_bytes(pixels)
+        require(file.read_bytes() == pixels, "同名素材已更改，请在独立目录取图")
+        files[key] = file.name
+    return files
+
+
 def main():
     parser = argparse.ArgumentParser(description="按当前智能体名称与可见内容截取手机界面")
     parser.add_argument("brief", type=Path)
@@ -179,31 +207,13 @@ def main():
                                     accept_downloads=False)
             page = context.new_page()
             page.goto(d["url"], wait_until="domcontentloaded", timeout=30000)
-            name = re.compile(r"^\s*@?" + re.escape(d["agent"].strip()) + r"\s*$")
-            page.get_by_text(name).first.wait_for(state="visible", timeout=15000)
-            page.wait_for_timeout(1100)
-            check_destination(d["url"], page.url)
-            wait_for_profile(page)
-            photo = page.locator(".agent-card-avatar")
-            avatar = None
-            if photo.count() == 1 and photo.is_visible():
-                avatar = read_avatar(page, photo)
-            data, mark = capture(page, d, args.end_text, not args.collapsed)
-            check_destination(d["url"], page.url)
+            data, avatar, mark = snapshot(page, d, args.end_text, not args.collapsed)
         finally:
             browser.close()
-    digest = shot_digest(d, data)
-    file = path.parent / f"intro-{digest}.png"
-    if not file.exists():
-        file.write_bytes(data)
-    require(file.read_bytes() == data, "同名文件已更改，请在独立工作目录取图")
-    print("请看图核对名称、头像、显示范围与隐私，确认后填写 media.intro_image", file.name)
+    files = save_capture(path.parent, d, data, avatar)
+    print("请看图核对名称、头像、显示范围与隐私，确认后填写 media.intro_image", files["intro_image"])
     if avatar:
-        picture = path.parent / ("avatar-" + shot_digest(d, avatar) + ".png")
-        if not picture.exists():
-            picture.write_bytes(avatar)
-        require(picture.read_bytes() == avatar, "同名头像已更改，请在独立工作目录取图")
-        print("问答头像，确认后填写 media.avatar", picture.name)
+        print("问答头像，确认后填写 media.avatar", files["avatar"])
     if mark:
         print("可选的提问标注，先检查空白位置", json.dumps(mark, ensure_ascii=False))
 

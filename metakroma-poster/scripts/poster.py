@@ -24,8 +24,7 @@ def require(ok, message):
         raise ValueError(message)
 
 
-def init(path, category, demo):
-    require(not path.exists(), f"文件已存在，请直接编辑或换路径：{path}")
+def new_brief(category, demo=False):
     item = {
         "demo": demo, "category": category, "name": "", "agent": "", "url": "",
         "headline": [], "subtitle": "", "intro": "", "prompts": [],
@@ -56,6 +55,12 @@ def init(path, category, demo):
                     prompts=[question], question=question, answer=answer,
                     capabilities=["knowledge", "followup", "context"])
     item["selected"] = recommend(item)
+    return item
+
+
+def init(path, category, demo):
+    require(not path.exists(), f"文件已存在，请直接编辑或换路径：{path}")
+    item = new_brief(category, demo)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(item, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
@@ -69,8 +74,35 @@ def menu(d):
     return {k: entries[k] for k in dict.fromkeys(profile["order"] + list(entries))}
 
 
+def available(d):
+    return {k: v for k, v in menu(d).items() if len(v) < 3 or v[2] in d["capabilities"]}
+
+
+def check_order(d, order):
+    require(isinstance(order, list) and 4 <= len(order) <= 6 and
+            all(isinstance(key, str) and key in available(d) for key in order) and
+            len(set(order)) == len(order), "请选择 4～6 条不同且符合当前智能体能力的宣传语")
+    return list(order)
+
+
 def recommend(d):
-    return [k for k, v in menu(d).items() if len(v) < 3 or v[2] in d["capabilities"]][:4]
+    # The Skill or the host can provide a model-ranked shortlist. Never change a manual selection here.
+    if "ai_recommended" in d:
+        return check_order(d, d["ai_recommended"])
+    pool = available(d)
+    context = " ".join([d.get("intro", ""), *d.get("agent_tags", []),
+                        *d.get("prompts", []), d.get("question", "")])
+    signals = {
+        "say": "开口|拒绝|怎么说|沟通", "relate": "相处|误会|恋爱|亲密关系",
+        "pattern": "反复|依恋|内耗|自恋|创伤|原生家庭|NPD", "low": "不敢|怕被|说不清",
+        "compare": "权衡|对比|比较|如何选|怎么选", "action": "步骤|方法|怎么做|行动",
+        "plan": "计划|备考|复习", "mistake": "错题|错因", "school": "择校|选校|院校",
+        "understand": "阅读|例题|长难句|解题", "prepare": "材料|准备|流程",
+        "risk": "风险|避坑|遗漏", "check": "核实|核对", "find": "视频|往期|历史内容"
+    }
+    hits = [k for k in pool if k in signals and re.search(signals[k], context, re.I)]
+    ranked = list(dict.fromkeys(list(pool)[:2] + hits + list(pool)))
+    return ranked[:min(6, 4 + len(hits))]
 
 
 def shot_digest(d, data):

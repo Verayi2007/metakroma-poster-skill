@@ -37,7 +37,7 @@ class TestPoster(unittest.TestCase):
             self.d["capabilities"] = []
             self.d["selected"] = p.recommend(self.d)
             p.validate(self.d)
-            self.assertEqual(len(self.d["selected"]), 4)
+            self.assertTrue(4 <= len(self.d["selected"]) <= 6)
             self.assertNotIn("sources", self.d["selected"])
 
     def test_bounds_and_evidence(self):
@@ -169,7 +169,9 @@ class TestPoster(unittest.TestCase):
                 p.main()
         lines = buf.getvalue().splitlines()
         self.assertIn("沟通 · 情绪困扰", lines[0])
-        self.assertIn("情绪有回应 → 按你的情况分析 → 尽情追问没负担 → 答案可查证", lines[1])
+        self.assertIn("情绪有回应 → 按你的情况分析", lines[1])
+        self.assertIn("帮你想好怎么开口", lines[1])
+        self.assertIn("答案可查证", lines[1])
         self.assertTrue(lines[2].startswith("01. 情绪有回应"))
 
     def test_profiles_do_not_share_tags(self):
