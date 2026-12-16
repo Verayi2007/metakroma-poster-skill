@@ -1,0 +1,100 @@
+*{box-sizing:border-box}
+body{margin:0;background:#ebeaf2;color:#27243b;font:32px/1.45 "HarmonyOS Sans SC","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;overflow-wrap:anywhere}
+main{position:relative;width:1080px;height:1920px;overflow:hidden;background:radial-gradient(ellipse at 90% 13%,#ffe594 0%,transparent 46%),radial-gradient(ellipse at 4% 74%,#e7e2ff,transparent 47%),#fffdf6}
+header{position:absolute;left:60px;right:60px;top:52px;height:68px;display:flex;gap:30px;align-items:center;font-size:26px}
+header span{max-width:450px;max-height:68px;font-size:24px;border-left:1px solid #9b92a3;padding-left:26px}
+.logo{font-size:36px;letter-spacing:2px;color:#5744ce;max-width:206px;max-height:65px;object-fit:contain}
+.hero{position:absolute;top:142px;left:60px;width:614px;height:319px}
+h1,h2,p{margin:0}
+h1{font-size:84px;line-height:1.21;letter-spacing:-2px}
+.hero h1{white-space:nowrap}
+em{color:#5344ce;font-style:normal}
+.hero p{color:#52476e;font-size:27px;margin:18px 0 8px}
+.hero small{font-size:23px;color:#735c3c}
+.portrait,.brief,.sun{position:absolute;right:55px;top:40px;width:324px;height:396px;border-radius:169px 169px 24px 24px}
+.sun{display:grid;place-items:center;transform:rotate(-11deg)}
+.sun svg{width:100%}
+.portrait{overflow:hidden;box-shadow:0 0 0 7px #fff9e5,0 14px 24px #50360021;background:#463523}
+.portrait img{width:100%;height:100%;object-fit:cover;object-position:center 28%}
+.portrait div{position:absolute;bottom:0;width:100%;padding:45px 10px 16px;text-align:center;color:#fff1d3;font-size:21px;line-height:1.4;background:linear-gradient(transparent,#170f09dd 38%);max-height:195px}
+.portrait b{display:block;font-size:26px;color:white}
+.brief{font-size:28px;line-height:1.8;top:129px;height:274px;border-top:2px solid #b68238;border-radius:0;padding-top:24px;color:#775123}
+section{position:absolute;top:485px;left:50px;right:46px;height:1120px;display:grid;grid-template-columns:560px 1fr;gap:43px}
+.screen{background:#f5f6fb;align-self:center;border:7px solid white;border-radius:36px;overflow:hidden;box-shadow:0 10px 45px #41347e21;max-height:1120px;padding-bottom:15px}
+.bar,.answer{display:flex;gap:15px}
+.bar{background:white;padding:22px 18px 26px;align-items:center}
+.avatar{border-radius:50%;flex:none;width:65px;height:65px;object-fit:cover;background:#e3dfff;display:grid;place-items:center;font-style:normal;color:#5744ce;font-size:30px}
+.prompts{display:flex;flex-wrap:wrap;gap:10px;padding:18px}
+.prompts span{background:white;border:1px solid #d7d8ec;padding:10px 14px;border-radius:25px;font-size:21px;color:#525268}
+.greet{margin:8px 16px 22px;background:white;border-radius:20px;font-size:24px;padding:17px}
+.tag{display:flex;align-items:center;gap:16px;color:#726e8c;font-size:19px;padding:15px 18px}
+.tag:before,.tag:after{content:"";flex:1;height:1px;background:#d6d7e5}
+.ask{background:#5446db;color:white;border-radius:24px 5px 24px 24px;margin:8px 16px 22px 52px;padding:20px 22px;font-size:26px}
+.answer{margin:0 15px 10px;align-items:start;gap:9px}
+.answer .avatar{width:46px;height:46px;font-size:23px}
+.answer div{flex:1;background:white;border-radius:5px 22px 22px 22px;padding:18px;font-size:25px;line-height:1.65;white-space:pre-line}
+.shot{position:relative;width:100%;display:flex;justify-content:center}
+.shot img{display:block;width:auto;max-width:100%;max-height:506px;height:auto}
+.pin{position:absolute;display:block;white-space:nowrap;border-radius:13px;background:#fffbe9;color:#4936ba;font-size:20px;font-weight:700;line-height:34px;padding:0 10px;box-shadow:0 1px 5px #33247122}
+.pin:before{position:absolute;color:#5744cf;font-size:28px;font-weight:700}
+.right:before{content:"←";right:100%}
+.left:before{content:"→";left:100%}
+aside{height:100%;display:flex;flex-direction:column;justify-content:space-evenly}
+article{border-bottom:1px solid #80611733;flex:1;display:flex;flex-direction:column;justify-content:center;gap:11px;min-height:0}
+article:last-child{border:0}
+article i{font:italic 32px/1 Georgia,serif;color:#6251c5}
+article b{display:block;font-size:47px;line-height:1.3;letter-spacing:-1.5px}
+aside.n6 article b{font-size:42px}
+.detail article b{font-size:37px}
+article small{display:block;font-size:29px;line-height:1.5;color:#544a62;margin-top:8px}
+.detail.n5 article b,.detail.n6 article b{font-size:34px}
+.detail.n5 article small,.detail.n6 article small{font-size:26px}
+.detail.n6 article{gap:5px}
+footer{position:absolute;bottom:0;left:0;width:100%;height:258px;background:#302657;color:#fff;padding:30px 59px;display:flex;justify-content:space-between;align-items:center;gap:28px}
+footer>div{max-height:198px;max-width:725px}
+footer b,footer small{display:block}
+footer b{font-size:44px;color:#ffe398}
+footer p,footer small{font-size:29px;margin:12px 0}
+.qr{width:195px;height:195px;border-radius:15px;background:white;image-rendering:pixelated}
+.stamp{position:absolute;z-index:6;bottom:262px;right:38px;background:#423668ed;color:white;font-size:20px;letter-spacing:1px;padding:6px 18px;border-radius:12px}
+.note{height:1440px;background:#fcf6e9;color:#382b27}
+.note header{justify-content:space-between;border-bottom:1px solid #a9805059;height:85px;padding-bottom:20px}
+.note header span{border:none;max-width:700px}
+.note h2{font-family:"Noto Serif SC","Songti SC",serif;font-size:63px;line-height:1.32}
+.note .end{position:absolute;bottom:56px;left:64px;width:952px;border-top:1px solid #97612b77;display:flex;justify-content:space-between;gap:20px;padding-top:30px;max-height:142px;font-size:28px}
+.end b{white-space:nowrap;color:#945831}
+.cover{position:absolute;left:0;top:145px;width:100%;height:760px;object-fit:cover;object-position:center 31%;mask-image:linear-gradient(black 74%,transparent)}
+.halo{color:#b37632;font:530px/1 Georgia;position:absolute;top:176px;left:68px;opacity:.5}
+.first:not(:has(.cover)){background:radial-gradient(at 80% 24%,#ffdc91,transparent 64%),#fffaf1}
+.lead{position:absolute;left:65px;width:948px;bottom:232px;max-height:516px}
+.first:not(:has(.cover)) .lead{bottom:400px;max-height:730px}
+.lead h1{font:700 71px/1.34 "Noto Serif SC","Songti SC",serif;text-wrap:balance}
+.first:not(:has(.cover)) .lead{bottom:auto;top:560px}
+.first:not(:has(.cover)) .lead h1{font-size:88px}
+.first:not(:has(.cover)) .lead p{margin-top:65px}
+.second:not(:has(.shot)) .conversation{top:47%;transform:translateY(-45%);max-height:850px}
+.second:not(:has(.shot)) h2{top:198px}
+.lead p{margin-top:30px;color:#925a26;font-size:37px}
+.second h2{position:absolute;top:174px;left:62px;width:960px;white-space:nowrap}
+.second .conversation{width:936px;max-height:1000px;position:absolute;left:72px;top:280px;border-radius:32px;background:#f5f6fc;box-shadow:0 12px 45px #81522d20;overflow:hidden;padding-bottom:15px}
+.second .shot img{max-height:880px}
+.second .pin{font-size:30px;line-height:50px}
+.second .tag{font-size:26px;padding:22px}
+.second .ask{font-size:39px;line-height:1.5;margin:15px 40px 32px 105px;padding:28px}
+.second .answer{margin:0 30px 25px;gap:16px}
+.second .answer div{font-size:36px;line-height:1.65;padding:30px}
+.second .answer .avatar{width:72px;height:72px;font-size:38px}
+.about{position:absolute;top:202px;left:68px;width:945px;display:flex;gap:50px;align-items:center;height:442px}
+.about>img{width:360px;height:442px;object-fit:cover;object-position:center 25%;border-radius:200px 200px 20px 20px}
+.about .avatar{width:228px;height:228px;font-size:108px}
+.about p{font-size:32px;line-height:1.65;margin-top:26px}
+.more{position:absolute;left:68px;top:710px;width:947px;max-height:397px;border-top:1px solid #bca07f;padding-top:44px}
+.more b{font-size:36px;color:#855322}
+.more ul{margin-top:28px;padding-left:40px;font-size:34px;line-height:1.76}
+.third footer{height:296px;background:#35251c}
+.third .qr{width:217px;height:217px}
+.third footer b{font-size:40px}
+.note .stamp{bottom:9px;right:15px;font-size:16px}
+.third .stamp{bottom:305px}
+.screen:has(.shot) .tag{padding-top:9px;padding-bottom:9px}
+.ask,.greet,.answer,.more li{text-wrap:pretty}

@@ -1,0 +1,14 @@
+*
+!*/
+!.gitignore
+!.gitattributes
+!README.md
+!metakroma-poster/SKILL.md
+!metakroma-poster/agents/openai.yaml
+!metakroma-poster/assets/*.css
+!metakroma-poster/assets/values.json
+!metakroma-poster/references/*.md
+!metakroma-poster/scripts/*.py
+!metakroma-poster/scripts/requirements.txt
+!tests/*.py
+__pycache__/
