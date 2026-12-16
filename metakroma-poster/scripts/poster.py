@@ -5,9 +5,9 @@ import hashlib
 import io
 import json
 import os
+import re
 import shutil
 import sys
-import zipfile
 from html import escape
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 ROOT = Path(__file__).resolve().parents[1]
 LIB = json.loads((ROOT / "assets/values.json").read_text(encoding="utf-8"))
 CSS = (ROOT / "assets/warm.css").read_text(encoding="utf-8")
-MEDIA = ("portrait", "side", "logo", "avatar", "intro_image", "qa_image")
+MEDIA = ("portrait", "logo", "avatar", "intro_image", "qa_image")
 CAPS = {"knowledge", "followup", "context", "memory", "citations", "voice", "trial"}
 
 
@@ -28,20 +28,32 @@ def init(path, category, demo):
     require(not path.exists(), f"文件已存在，请直接编辑或换路径：{path}")
     item = {
         "demo": demo, "category": category, "name": "", "agent": "", "url": "",
-        "headline": [], "subtitle": "", "intro": "", "topics": [], "prompts": [],
-        "question": "", "answer": "", "bio": [], "lookup": "", "trial": "",
+        "headline": [], "subtitle": "", "intro": "", "prompts": [],
+        "agent_tags": [], "topics": [],
+        "question": "", "answer": "", "bio": [], "trial": "",
         "capabilities": [], "selected": [], "custom": {}, "details": False,
-        "channels": ["wechat", "xhs"], "style": "warm", "annotations": [],
+        "style": "warm", "annotations": [],
         "media": {k: "" for k in MEDIA}
     }
     if demo:
+        tags, question, answer = {
+            "emotion": (["人际关系", "情绪困扰", "自我探索"],
+                        "每次想拒绝，话到嘴边怎么又答应了？",
+                        "回想最近那一次。你最担心的是对方失望，还是怕以后不好相处？下次可以先留一点时间，试着说「我看看安排，晚点答复你」。"),
+            "exam": (["复习规划", "错题分析", "择校建议"],
+                     "离考试只有两个月，怎么安排复习？",
+                     "先看最近一套卷子。把失分的题分成没学过、没做熟、没看清三类，今天先挑两道没做熟的题重做。"),
+            "consult": (["材料准备", "方案比较", "流程梳理"],
+                        "有两个方案，我该怎么选？",
+                        "先把预算、交付时间和你最担心的事写下来，逐条看看两个方案能满足哪些条件，还有哪些细节要追问。"),
+            "general": (["时间管理", "任务拆分"],
+                        "手上的事太多，该从哪件开始？",
+                        "先找出今天到期的事，再看看谁在等你。把第一件事拆成十分钟能完成的一小步。"),
+        }[category]
         item.update(name="小禾", agent="小禾的练习室", url="https://example.org/demo",
-                    intro="你好，我是小禾的 AI。我们可以先聊聊今天让你最为难的那一刻。",
-                    topics=["人际关系", "情绪困扰", "自我探索"],
-                    prompts=["怎么拒绝才不尴尬？", "我总想照顾所有人，怎么办？"],
-                    question="每次想拒绝，话到嘴边怎么又答应了？",
-                    answer="回想最近那一次。你最担心的是对方失望，还是怕以后不好相处？下次可以先留一点时间，试着说「我看看安排，晚点答复你」。",
-                    capabilities=["knowledge", "followup", "context"], lookup="小禾的练习室")
+                    intro="你好，我是小禾的 AI。说说你想聊的事吧。", agent_tags=tags,
+                    prompts=[question], question=question, answer=answer,
+                    capabilities=["knowledge", "followup", "context"])
     item["selected"] = recommend(item)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(item, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -90,19 +102,44 @@ def make_qr(url):
     return uri(buf.getvalue())
 
 
+def specialties(d):
+    """Prefer reviewed wording, then this agent's tags or an explicit specialty list."""
+    for key in ("topics", "agent_tags"):
+        raw = d.get(key, [])
+        require(isinstance(raw, list) and all(isinstance(t, str) and t.strip() for t in raw),
+                f"{key} 请填写非空短语列表")
+        if raw:
+            terms = list(dict.fromkeys(t.strip() for t in raw))
+            require(key != "topics" or len(terms) <= 4, "擅长方向最多展示 4 项，请选出重点")
+            return terms[:4]
+    intro = d.get("intro", "")
+    require(isinstance(intro, str), "intro 应为字符串")
+    match = re.search(r"(?:^|[，。！？!?\n；;])\s*(?:我|本智能体)?擅长(?:方向|领域|话题|解答)?"
+                      r"[：: \t]*([^。！？!?\n；;]+)", intro)
+    if not match:
+        return []
+    words = re.split(r"等(?:方面的)?(?:问题|话题)?(?:[，,]|$)", match[1].strip())[0]
+    terms = [t.strip() for t in re.split(r"[、·,，/|｜]", words) if t.strip()]
+    # Long prose needs editorial review. Don't print sentence fragments as labels.
+    if any(len(t) > 10 or re.search(r"不擅长|可以|欢迎|帮你|陪你", t) for t in terms):
+        return []
+    if len(terms) == 1 and not re.search(r"[：:]", match[0]):
+        return []
+    return list(dict.fromkeys(terms))[:4]
+
+
 def validate(d):
     require(d["style"] == "warm", "当前仅支持 warm")
     require(isinstance(d["demo"], bool) and isinstance(d["details"], bool), "demo 和 details 必须为布尔值")
     require(d["category"] in LIB["profiles"], "请使用已定义的领域")
-    require(isinstance(d["channels"], list) and d["channels"] and
-            set(d["channels"]) <= {"wechat", "xhs"}, "渠道仅支持 wechat 和 xhs")
+    specialties(d)
     require(isinstance(d["capabilities"], list) and set(d["capabilities"]) <= CAPS,
             "请检查 capabilities 能力字段")
-    for k in ("name", "agent", "url", "question", "answer", "intro", "subtitle", "lookup", "trial"):
+    for k in ("name", "agent", "url", "question", "answer", "intro", "subtitle", "trial"):
         require(isinstance(d[k], str), f"{k} 应为字符串")
     for k in ("name", "agent", "question", "answer"):
         require(d[k].strip(), f"请填写 {k}")
-    for k, limit in (("headline", 2), ("bio", 3), ("topics", 5), ("prompts", 4)):
+    for k, limit in (("headline", 2), ("bio", 3), ("prompts", 4)):
         require(isinstance(d[k], list) and len(d[k]) <= limit and
                 all(isinstance(x, str) and x.strip() for x in d[k]), f"检查 {k}，最多 {limit} 条")
     require(len(d["headline"]) in (0, 2), "标题请拆为两行")
@@ -145,6 +182,38 @@ def sunlight():
     </g></svg></div>"""
 
 
+def value_icon(key):
+    shapes = {
+        "heart": "M3 12C0 2 9 1 12 6C16 0 24 4 22 11Q20 16 12 21Q6 17 4 14M1 12H8L10 9L13 14L15 11H23",
+        "chat": "M4 3H20Q23 3 23 6V15Q23 18 20 18H11L5 22V18Q1 18 1 15V6Q1 3 4 3ZM6 8H17M6 12H13",
+        "history": "M2 3V9H8M2 9A10 10 0 1 1 2 14M12 6V12L16 14",
+        "link": "M10 14A5 5 0 0 1 10 7L14 3A5 5 0 0 1 21 10L18 13M14 10A5 5 0 0 1 14 17L10 21A5 5 0 0 1 3 14L6 11",
+        "search": "M18 10A8 8 0 1 1 2 10A8 8 0 1 1 18 10M16 16L22 22",
+        "check": "M20 12V19Q20 22 17 22H5Q2 22 2 19V6Q2 3 5 3H14M7 11L11 15L22 3",
+        "voice": "M2 10V15M7 6V18M12 2V22M17 7V17M22 10V14",
+        "spark": "M12 1Q12 11 23 12Q12 13 12 23Q11 13 1 12Q11 11 12 1Z",
+    }
+    kinds = {
+        "heart": ("feel", "relate", "low"), "chat": ("specific", "say", "understand", "now"),
+        "history": ("ask", "context", "memory"), "link": ("sources",),
+        "search": ("find", "check", "pattern", "mistake", "school", "compare"),
+        "check": ("action", "prepare", "plan", "risk"), "voice": ("voice",),
+    }
+    icon = next((k for k, group in kinds.items() if key in group), "spark")
+    return f'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="{shapes[icon]}"/></svg>'
+
+
+def line_breaks(desc):
+    """When two short lines fit, break at punctuation instead of inside a word."""
+    if "\n" in desc or len(desc) <= 13:
+        return desc
+    positions = [i + 1 for i, c in enumerate(desc) if c in "，。！？、" and max(i+1, len(desc)-i-1) <= 13]
+    if not positions:
+        return desc
+    split = min(positions, key=lambda pos: abs(len(desc) - 2 * pos))
+    return desc[:split] + "\n" + desc[split:]
+
+
 def build(d, media):
     e = escape
     name, agent = e(d["name"]), e(d["agent"])
@@ -155,7 +224,9 @@ def build(d, media):
     sub = e(d["subtitle"] or ("基于" + d["name"] + "专属知识库，随时问，随时都有回应"
                                if "knowledge" in d["capabilities"] else "把你的具体问题，告诉" + d["name"] + "的 AI"))
     trial = e(d["trial"] or "扫码，和" + d["name"] + "的 AI 聊聊")
-    topics = " · ".join(map(e, d["topics"]))
+    topics = " · ".join(map(e, specialties(d)))
+    specialty = f'<div class="specialty"><b>擅长方向</b><span>{topics}</span></div>' if topics else ""
+    contact = f"扫一扫，跟{name}的 AI 聊聊　↗" if d["trial"] else f"元知图　/　{agent}"
     bio = "<br>".join(map(e, d["bio"]))
     portrait = "portrait" in media
     profile = (f'<div class="portrait"><img src="{media["portrait"]}"><div><b>{name}</b>{bio}</div></div>'
@@ -176,37 +247,16 @@ def build(d, media):
     panel = f'<div class="conversation"><div class="tag">{label}</div>{qa}</div>'
     library = menu(d)
     points = ""
-    for i, key in enumerate(d["selected"], 1):
+    for key in d["selected"]:
         title, desc = library[key][:2]
-        caption = f'<small>{e(desc)}</small>' if d["details"] and desc else ""
-        points += f'<article><i>0{i}</i><div><b>{e(title)}</b>{caption}</div></article>'
+        caption = f'<small>{e(line_breaks(desc))}</small>' if d["details"] and desc else ""
+        points += f'<article>{value_icon(key)}<div><b>{e(title)}</b>{caption}</div></article>'
     card = f"""<main class="poster"><header>{logo}<span>{agent} · AI 智能体</span></header>
-    <div class="hero"><h1>{title1}<br><em>{title2}</em></h1><p>{sub}</p><small>{topics}</small></div>{profile}
+    <div class="hero"><h1>{title1}<br><em>{title2}</em></h1><p>{sub}</p>{specialty}</div>{profile}
     <section><div class="screen">{intro}{panel}</div>
     <aside class="n{len(d['selected'])} {'detail' if d['details'] else ''}">{points}</aside></section>
-    <footer><div><b>{trial}</b><p>元知图　/　{agent}</p></div>{qr}</footer></main>"""
-    pages = {"wechat": card} if "wechat" in d["channels"] else {}
-    if "xhs" in d["channels"]:
-        pic = media.get("side") or media.get("portrait")
-        cover = f'<img class="cover" src="{pic}">' if pic else '<div class="halo">“</div>'
-        def top(idx):
-            return f'<header>{logo}<span>{agent}　/　0{idx}</span></header>'
-        pages["xhs-1"] = f"""<main class="note first">{top(1)}{cover}
-          <div class="lead"><h1>{e(d['question'])}</h1><p>跟{name}的 AI 聊聊</p></div>
-          <div class="end">{sub}<b>看回答 →</b></div></main>"""
-        pages["xhs-2"] = f"""<main class="note second">{top(2)}
-          <h2>{name}的 AI 怎么答？</h2>{panel}
-          <div class="end">还有问题？把你的情况也说一说。<b>找到它 →</b></div></main>"""
-        who = f'<img src="{media["portrait"]}">' if portrait else avatar
-        prompts = "".join(f'<li>{e(x)}</li>' for x in d["prompts"][:3])
-        if not prompts:
-            prompts = "".join(f'<li>{e(library[k][0])}</li>' for k in d["selected"][:3])
-        path = e(d["lookup"] or "元知图 · " + d["agent"])
-        pages["xhs-3"] = f"""<main class="note third">{top(3)}
-        <div class="about">{who}<div><h2>{name}</h2><p>{bio or sub}</p></div></div>
-        <div class="more"><b>{topics or agent}</b><ul>{prompts}</ul></div>
-        <footer><div><small>{path}</small><b>{trial}</b></div>{qr}</footer></main>"""
-    return pages
+    <footer><div><b>{trial}</b><p>{contact}</p></div>{qr}</footer></main>"""
+    return card
 
 
 def document(body, stamp=""):
@@ -229,8 +279,8 @@ LAYOUT = """async () => {
         tag.style.top = Math.max(0, Math.min(y - tag.offsetHeight/2, img.height-tag.offsetHeight)) + 'px';
     }
     const bad = [];
-    for (const el of document.querySelectorAll('main, header, header span, .hero, h1, h2, .brief, .portrait div, .screen, aside, article, .conversation, footer, footer>div, .about,.more,.lead,.end,.shot')) {
-        if((!el.matches("h1,h2") && el.scrollHeight > el.clientHeight+2) || el.scrollWidth > el.clientWidth+2)
+    for (const el of document.querySelectorAll('main, header, header span, .hero, h1, .specialty, .brief, .portrait div, .screen, aside, article, .conversation, footer, footer>div, .shot')) {
+        if((!el.matches("h1") && el.scrollHeight > el.clientHeight+2) || el.scrollWidth > el.clientWidth+2)
             bad.push(el.className || el.tagName);
     }
     for(const el of document.querySelectorAll('.shot img')){
@@ -239,10 +289,6 @@ LAYOUT = """async () => {
     for (const el of document.querySelectorAll('.pin')) {
         if(el.offsetLeft < 0 || el.offsetLeft + el.offsetWidth > el.parentElement.clientWidth)
             bad.push('标记溢出');
-    }
-    for (const el of document.querySelectorAll('.second h2')){
-        if(el.getBoundingClientRect().right > el.closest('main').getBoundingClientRect().right-32)
-            bad.push('小红书标题过长');
     }
     return Array.from(new Set(bad));
 }"""
@@ -261,7 +307,7 @@ def check_qr(file, url):
     raise ValueError(f"二维码回读失败：{file.name}，请检查入口或使用更短的官方链接")
 
 
-def render(d, pages, out, final, ident):
+def render(d, card, out, final, ident):
     from playwright.sync_api import sync_playwright
     from tempfile import TemporaryDirectory
     stamp = "虚构示例 · 不可发布" if d["demo"] else ""
@@ -284,32 +330,16 @@ def render(d, pages, out, final, ident):
         try:
             page = browser.new_page(viewport={"width": 1080, "height": 1920}, device_scale_factor=2, locale="zh-CN")
             page.route("**/*", lambda route: route.abort())
-            for key, body in pages.items():
-                page.set_content(document(body, stamp))
-                bad = page.evaluate(LAYOUT)
-                require(not bad, f"{key} 排版超出范围：{bad}。请缩短对应文字或调整截图。")
-                share = work / (key + ".png")
-                page.locator("main").screenshot(path=str(share), scale="css")
-                if key in ("wechat", "xhs-3"):
-                    check_qr(share, d["url"])
-                if final and key == "wechat":
-                    hd = work / "wechat-hd.png"
-                    page.locator("main").screenshot(path=str(hd))
-                    check_qr(hd, d["url"])
-            if final:
-                page.set_content(document("".join(pages.values()), stamp))
-                page.evaluate(LAYOUT)
-                (work / "source.html").write_text(page.content(), encoding="utf-8")
+            page.set_content(document(card, stamp))
+            bad = page.evaluate(LAYOUT)
+            require(not bad, f"排版超出范围：{bad}。请缩短对应文字或调整截图。")
+            poster = work / "poster.png"
+            page.locator("main").screenshot(path=str(poster), scale="device" if final else "css")
+            check_qr(poster, d["url"])
         finally:
             browser.close()
-        if final:
-            files = list(work.iterdir())
-            with zipfile.ZipFile(work / "posters.zip", "w", zipfile.ZIP_DEFLATED) as bundle:
-                for file in files:
-                    bundle.write(file, file.name)
         target.mkdir()
-        for file in work.iterdir():
-            file.rename(target / file.name)
+        poster.rename(target / poster.name)
     return target
 
 
@@ -328,24 +358,30 @@ def main():
         print(path)
         return
     d = json.loads(path.read_text(encoding="utf-8-sig"))
+    # Older briefs can still be used without reading any retired assets.
+    d.pop("channels", None)
+    d.pop("lookup", None)
+    d["media"].pop("side", None)
     if a.command == "choices":
-        print("推荐顺序", " → ".join(recommend(d)))
-        for k, (title, desc, *needs) in menu(d).items():
+        print("擅长方向", " · ".join(specialties(d)) or "待从当前智能体提炼，无依据则隐藏")
+        items = menu(d)
+        print("推荐顺序", " → ".join(items[k][0] for k in recommend(d)))
+        for n, (k, (title, desc, *needs)) in enumerate(items.items(), 1):
             hint = f" [待核实 {needs[0]}]" if needs and needs[0] not in d["capabilities"] else ""
-            print(f"{k}　{title}　{desc}{hint}")
+            print(f"{n:02}. {title}　{desc}{hint}　({k})")
         return
     validate(d)
     media = {k: read_image(path.parent, v) for k, v in d["media"].items() if v}
-    pages = build(d, media)
-    revision = document("".join(pages.values())) + LAYOUT + json.dumps(d, ensure_ascii=False, sort_keys=True)
+    card = build(d, media)
+    revision = document(card) + LAYOUT + json.dumps(d, ensure_ascii=False, sort_keys=True)
     ident = hashlib.sha256(revision.encode()).hexdigest()[:12]
     out = (a.out or path.parent / "output").resolve()
     final = a.command == "export"
     preview = out / ("preview-" + ident)
     if final:
-        require(a.confirm == ident and all((preview / (k + ".png")).is_file() for k in pages),
+        require(a.confirm == ident and (preview / "poster.png").is_file(),
                 "缺少该版本的预览或确认编号不符，请重新预览并获确认")
-    print(render(d, pages, out, final, ident))
+    print(render(d, card, out, final, ident))
 
 
 if __name__ == "__main__":

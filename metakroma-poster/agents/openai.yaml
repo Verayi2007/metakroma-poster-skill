@@ -1,4 +1,4 @@
 interface:
   display_name: "元知图 · 博主智能体海报"
-  short_description: "从已发布的智能体提炼粉丝价值，选好四至六条宣传语，审稿后生成海报和连图"
-  default_prompt: "用 $metakroma-poster 为我的智能体做海报，先给我推荐宣传语和可修改的初稿，确认后再导出。"
+  short_description: "按博主智能体提炼擅长方向，选排四至六条宣传语，确认后生成一张高清海报"
+  default_prompt: "用 $metakroma-poster 为我的智能体做海报，先提炼擅长方向，给我推荐宣传语和可修改的初稿，确认后再导出。"
