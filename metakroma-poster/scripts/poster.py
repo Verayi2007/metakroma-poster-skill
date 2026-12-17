@@ -74,8 +74,14 @@ def menu(d):
     return {k: entries[k] for k in dict.fromkeys(profile["order"] + list(entries))}
 
 
+def eligible(d, need):
+    if need == "five":
+        return "trial" in d["capabilities"] and d.get("free_count") == 5
+    return need in d["capabilities"]
+
+
 def available(d):
-    return {k: v for k, v in menu(d).items() if len(v) < 3 or v[2] in d["capabilities"]}
+    return {k: v for k, v in menu(d).items() if len(v) < 3 or eligible(d, v[2])}
 
 
 def check_order(d, order):
@@ -90,19 +96,38 @@ def recommend(d):
     if "ai_recommended" in d:
         return check_order(d, d["ai_recommended"])
     pool = available(d)
-    context = " ".join([d.get("intro", ""), *d.get("agent_tags", []),
+    context = " ".join([d.get("agent", ""), d.get("intro", ""), *d.get("agent_tags", []),
                         *d.get("prompts", []), d.get("question", "")])
-    signals = {
-        "say": "开口|拒绝|怎么说|沟通", "relate": "相处|误会|恋爱|亲密关系",
-        "pattern": "反复|依恋|内耗|自恋|创伤|原生家庭|NPD", "low": "不敢|怕被|说不清",
-        "compare": "权衡|对比|比较|如何选|怎么选", "action": "步骤|方法|怎么做|行动",
-        "plan": "计划|备考|复习", "mistake": "错题|错因", "school": "择校|选校|院校",
-        "understand": "阅读|例题|长难句|解题", "prepare": "材料|准备|流程",
-        "risk": "风险|避坑|遗漏", "check": "核实|核对", "find": "视频|往期|历史内容"
-    }
-    hits = [k for k in pool if k in signals and re.search(signals[k], context, re.I)]
-    ranked = list(dict.fromkeys(list(pool)[:2] + hits + list(pool)))
-    return ranked[:min(6, 4 + len(hits))]
+    preferred = []
+    if d["category"] == "emotion":
+        preferred = ["feel", "specific", "ask", "sources"]
+        if re.search("开口|说服|拒绝|沟通", context):
+            preferred[1] = "say"
+        elif re.search("反复|依恋|内耗|自恋|创伤|原生家庭|NPD", context, re.I):
+            preferred[1] = "pattern"
+    elif d["category"] == "exam":
+        preferred = ["student", "now_answer", "find_topic", "ask_why", "library", "free_real"]
+    elif d["category"] == "consult":
+        preferred = ["consult_fit", "sources", "now", "ask_deeper", "context"]
+    if re.search("视频|哪一期", context):
+        preferred.insert(0, "find_video")
+    if re.search("讲解|朗读|听力|语音", context):
+        preferred.insert(0, "voice_known")
+    if "free_five" in pool:
+        preferred.insert(3, "free_five")
+    groups, order = set(), []
+    for key in preferred + list(pool):
+        if key not in pool:
+            continue
+        concept = LIB["map"].get(key, key)
+        if concept not in groups:
+            order.append(key)
+            groups.add(concept)
+        if len(order) >= (6 if len(preferred) >= 6 else 5):
+            break
+    if len(order) < 4:
+        order = list(dict.fromkeys(order + list(pool)))[:4]
+    return check_order(d, order)
 
 
 def shot_digest(d, data):
@@ -213,11 +238,15 @@ def validate(d, final=False):
     for key in d["selected"]:
         require(key in items, f"未知宣传语 {key}")
         title, desc, *need = items[key]
-        require(not need or need[0] in d["capabilities"] or (key == "sources" and d.get("source_example")),
+        require(not need or eligible(d, need[0]) or (key == "sources" and d.get("source_example")),
                 f"请先核实 {key} 对应的能力或换一条")
         require(isinstance(title, str) and title.strip() and title.strip() not in titles and
                 isinstance(desc, str), f"请检查标题和说明 {key}")
         titles.add(title.strip())
+    for copy_line in [*d["headline"], d["subtitle"], d.get("footer_text", ""), d.get("footer_hint", ""),
+                      d["trial"], *titles]:
+        if re.search(r"免费.{0,6}[5五]\s*次|[5五]\s*次.{0,6}免费", copy_line):
+            require(eligible(d, "five"), "当前页面未核实 5 次免费额度，请改为不带次数的体验文案")
     require(set(d["media"]) <= set(MEDIA), "存在未知素材字段")
     require(len(d["annotations"]) <= 3, "最多三个标记")
     for a in d["annotations"]:
@@ -245,6 +274,10 @@ def sunlight():
 
 
 def value_icon(key):
+    if key not in ("feel", "specific", "ask", "sources"):
+        key = {"instant":"now", "search":"find", "personal":"specific", "continuity":"context",
+               "cost":"check", "dialogue":"ask", "connection":"feel", "knowledge":"search",
+               "citations":"sources", "voice":"voice", "trial":"prepare"}.get(LIB["map"].get(key), key)
     shapes = {
         "heart": "M3 12C0 2 9 1 12 6C16 0 24 4 22 11Q20 16 12 21Q6 17 4 14M1 12H8L10 9L13 14L15 11H23",
         "chat": "M4 3H20Q23 3 23 6V15Q23 18 20 18H11L5 22V18Q1 18 1 15V6Q1 3 4 3ZM6 8H17M6 12H13",
@@ -285,12 +318,13 @@ def build(d, media):
     title1, title2 = map(e, d["headline"] or [d["name"] + "的智慧，", "随时为你所用"])
     sub = e(d["subtitle"] or ("基于" + d["name"] + "专属知识库，随时问，随时都有回应"
                                if "knowledge" in d["capabilities"] else "把你的具体问题，告诉" + d["name"] + "的 AI"))
-    trial = e(d["trial"] or "扫码，和" + d["name"] + "的 AI 聊聊")
-    topics = " · ".join(map(e, specialties(d)))
+    trial = e(d.get("footer_text") or d["trial"] or "扫码，和" + d["name"] + "的 AI 聊聊")
+    topics = "" if d.get("hide_topics") else " · ".join(map(e, specialties(d)))
     specialty = f'<div class="specialty"><b>擅长方向</b><span>{topics}</span></div>' if topics else ""
     contact = f"扫一扫，跟{name}的 AI 聊聊　↗" if d["trial"] else f"元知图　/　{agent}"
     bio = "<br>".join(map(e, d["bio"]))
-    if d["trial"] and "，" in trial:
+    contact = e(d.get("footer_hint") or contact) if d.get("footer_hint") else contact
+    if "，" in trial and (d["trial"] or d.get("footer_text")):
         lead, tail = trial.split("，", 1)
         trial = f"<em>{lead}</em>，{tail}"
     portrait = "portrait" in media
@@ -328,6 +362,8 @@ def build(d, media):
         label += " · AI 整理"
     if d.get("source_example") or "qa_image" not in media:
         label += " · 引用图标示意"
+    if d.get("qa_example"):
+        label = (e(d["qa_topic"]) + " · " if d.get("qa_topic") else "") + "对话示例 · 引用图标示意"
     if d["demo"]:
         label = "虚构问答示例"
     panel = f'<div class="conversation"><div class="tag">{label}</div>{qa}</div>'
@@ -488,7 +524,7 @@ def main():
         items = menu(d)
         print("推荐顺序", " → ".join(items[k][0] for k in recommend(d)))
         for n, (k, (title, desc, *needs)) in enumerate(items.items(), 1):
-            hint = f" [待核实 {needs[0]}]" if needs and needs[0] not in d["capabilities"] else ""
+            hint = f" [待核实 {needs[0]}]" if needs and not eligible(d, needs[0]) else ""
             print(f"{n:02}. {title}　{desc}{hint}　({k})")
         return
     validate(d, final=a.command == "export")

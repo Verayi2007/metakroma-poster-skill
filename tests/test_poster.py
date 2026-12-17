@@ -41,8 +41,8 @@ class TestPoster(unittest.TestCase):
             self.assertNotIn("sources", self.d["selected"])
 
     def test_bounds_and_evidence(self):
-        for choices in ["feel ask action", "feel ask action action", "feel specific ask sources",
-                        "feel ask action specific compare low context"]:
+        for choices in ["feel ask now", "feel ask now now", "feel specific ask sources",
+                        "feel ask now specific now_when low context"]:
             self.d["selected"] = choices.split()
             with self.assertRaises(ValueError):
                 p.validate(self.d)
@@ -132,6 +132,15 @@ class TestPoster(unittest.TestCase):
                         heights.append(im.height)
                         self.assertLess(im.height, page.get_by_text("未订阅").bounding_box()["y"]*3+24)
                 self.assertGreater(heights[1], heights[0])
+                page.set_content("<h2>学习室</h2><div>保研相关的问题</div><p>风险提示</p>"
+                                 "<div class='agent-message'><p class='bubble'>你好，欢迎来提问。</p></div>"
+                                 "<footer style='margin-top:80px'>未订阅</footer>")
+                draft = {"agent":"学习室"}
+                data, _ = capture.capture(page, draft)
+                self.assertEqual(draft["greeting"],"你好，欢迎来提问。")
+                box = page.locator(".bubble").bounding_box()
+                with Image.open(BytesIO(data)) as im:
+                    self.assertGreaterEqual(im.height, int(3*(box["y"]+box["height"])))
                 with self.assertRaisesRegex(ValueError, "全名"):
                     capture.capture(page, {"agent":"不匹配"})
             finally:
@@ -169,8 +178,8 @@ class TestPoster(unittest.TestCase):
                 p.main()
         lines = buf.getvalue().splitlines()
         self.assertIn("沟通 · 情绪困扰", lines[0])
-        self.assertIn("情绪有回应 → 按你的情况分析", lines[1])
-        self.assertIn("帮你想好怎么开口", lines[1])
+        self.assertIn("情绪有回应 → 按你的处境想想怎么说", lines[1])
+        self.assertIn("尽情追问没负担", lines[1])
         self.assertIn("答案可查证", lines[1])
         self.assertTrue(lines[2].startswith("01. 情绪有回应"))
 
@@ -203,7 +212,7 @@ class TestPoster(unittest.TestCase):
                 self.assertEqual(im.size, size)
         # A generic swatch exercises the optional portrait branch without a real person's photo.
         Image.new("RGB", (460, 600), "#77553a").save(self.root / "sample.png")
-        self.d.update(demo=False, url="https://test.invalid/agent", channels=["wechat", "xhs"], selected="specific ask context feel action low".split(),
+        self.d.update(demo=False, url="https://test.invalid/agent", channels=["wechat", "xhs"], selected="specific ask context feel now low".split(),
                       details=True, media={"portrait": "sample.png", "avatar":"sample.png", "intro_image":"sample.png", "side": "not-needed.png"}, bio=["练习沟通"])
         self.d.update(qa_edited=True, qa_topic="人际关系", answer_focus="晚点答复你")
         folder = self.run_cli("preview")

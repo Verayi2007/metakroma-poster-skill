@@ -96,6 +96,21 @@ class TestCreator(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "无法区分|候选"):
             creator.pick_result(rows, "同名", "missing")
 
+    def test_approved_values_and_offer(self):
+        self.assertEqual(len(p.LIB["groups"]), 11)
+        for category in p.LIB["profiles"]:
+            d = p.new_brief(category)
+            self.assertTrue(all(p.LIB["map"][k] in p.LIB["groups"] for k in p.menu(d)))
+        row = {"name":"保研冬令营", "intro":"保研问题", "tags":["保研规划"]}
+        d = creator.build_profile(row,"https://h5.metakroma.com/pages/dialog/detail?agentId=7",[])
+        creator.apply_public_terms(d,"可先免费提问一次")
+        self.assertGreaterEqual(len(p.available(d))-len(d["selected"]),30)
+        self.assertTrue({"plan","mistake","school","free_five","voice","sources"}.isdisjoint(p.available(d)))
+        self.assertEqual(len(set(p.LIB["map"][k] for k in d["selected"])),len(d["selected"]))
+        creator.apply_public_terms(d,"免费体验 5 次")
+        self.assertIn("free_five", p.available(d))
+        self.assertIn("free_five", d["selected"])
+
     def test_category(self):
         self.assertEqual(creator.category_for("原生家庭 情绪困扰"), "emotion")
         self.assertEqual(creator.category_for("考研 复习规划"), "exam")
@@ -269,6 +284,29 @@ class TestFormSession(unittest.TestCase):
         self.assertEqual(session.initial["recommended"], ["specific", "feel", "pattern", "say"])
         self.assertEqual(session.initial["source"], "ai")
 
+    def test_preview_confirmation_and_stale_revision(self):
+        folder = self.root / "studio"
+        d = real_brief(folder)
+        d["answer"] = ""
+        d["qa_edited"] = False
+        session = form.Session(folder)
+        m = session.register(folder,d)
+        settings = session.submit({"key":m["key"],"selected":m["selected"]})
+        self.assertTrue(settings["example"])
+        request = dict(page=settings["page"],values=settings["values"])
+        first = session.preview(request)
+        self.assertIn("对话示例", first["html"])
+        request["values"]["first"] = "新的标题"
+        second = session.preview(request)
+        self.assertIn("新的标题",second["html"])
+        with self.assertRaisesRegex(ValueError, "变化"):
+            session.export(dict(page=settings["page"],version=first["version"],confirm=True))
+        with self.assertRaisesRegex(ValueError, "确认"):
+            session.export(dict(page=settings["page"],version=second["version"]))
+        request["values"]["footer"] = "免费体验 5 次"
+        with self.assertRaisesRegex(ValueError, "未核实"):
+            session.preview(request)
+
     def test_submit_saves_order_edits_bio_and_photo(self):
         folder = self.root / "source"
         d = real_brief(folder)
@@ -428,6 +466,18 @@ class TestFormUI(unittest.TestCase):
                 self.assertTrue((files[0].parent / saved["media"]["portrait"]).is_file())
                 p.validate(saved)
 
+                page.wait_for_function("()=>!document.querySelector('#download').disabled", timeout=10000)
+                self.assertTrue(page.locator("#compose").is_visible())
+                page.locator("#field-first").fill("自己修改的标题")
+                page.wait_for_function("()=>!document.querySelector('#download').disabled", timeout=10000)
+                self.assertIn("自己修改的标题", page.frame_locator("#proof").locator("h1").inner_text())
+                with page.expect_download(timeout=25000) as event:
+                    page.locator("#download").click()
+                png = self.root / "received.png"
+                event.value.save_as(png)
+                with Image.open(png) as im:
+                    self.assertEqual(im.size, (2160, 3840))
+                page.locator("#back").click()
                 page.locator("#agent").fill("另一位博主")
                 self.assertEqual(page.locator("#photoButton img").count(), 0)
                 self.assertEqual(page.locator("#bio").input_value(), "")

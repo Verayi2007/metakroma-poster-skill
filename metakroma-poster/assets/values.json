@@ -1,59 +1,333 @@
 {
+  "groups": {
+    "instant": "即时响应",
+    "search": "降低信息检索成本",
+    "personal": "个性化解答",
+    "continuity": "持续理解与陪伴",
+    "cost": "低成本体验",
+    "dialogue": "自在深入交流",
+    "connection": "真实感与情感连接",
+    "knowledge": "专属知识库",
+    "citations": "来源可追溯",
+    "voice": "声纹复刻",
+    "trial": "免费体验机制"
+  },
+  "map": {
+    "now": "instant",
+    "now_answer": "instant",
+    "now_when": "instant",
+    "now_where": "instant",
+    "now_night": "instant",
+    "find": "search",
+    "find_video": "search",
+    "find_words": "search",
+    "find_topic": "search",
+    "find_search": "search",
+    "specific": "personal",
+    "specific_me": "personal",
+    "specific_fit": "personal",
+    "specific_use": "personal",
+    "specific_why": "personal",
+    "context": "continuity",
+    "context_less": "continuity",
+    "context_more": "continuity",
+    "context_story": "continuity",
+    "memory": "continuity",
+    "memory_next": "continuity",
+    "trial": "cost",
+    "cost_try": "cost",
+    "cost_decide": "cost",
+    "cost_style": "cost",
+    "ask": "dialogue",
+    "ask_again": "dialogue",
+    "ask_why": "dialogue",
+    "ask_deeper": "dialogue",
+    "low": "dialogue",
+    "low_basic": "dialogue",
+    "low_worry": "dialogue",
+    "low_easy": "dialogue",
+    "familiar": "connection",
+    "familiar_way": "connection",
+    "familiar_words": "connection",
+    "library": "knowledge",
+    "library_method": "knowledge",
+    "library_point": "knowledge",
+    "library_content": "knowledge",
+    "sources": "citations",
+    "sources_tap": "citations",
+    "sources_check": "citations",
+    "sources_read": "citations",
+    "voice": "voice",
+    "voice_known": "voice",
+    "voice_clone": "voice",
+    "voice_listen": "voice",
+    "free_start": "trial",
+    "free_real": "trial",
+    "free_quality": "trial",
+    "free_five": "trial",
+    "free_choose": "trial",
+    "feel": "connection",
+    "company": "connection",
+    "pattern": "personal",
+    "relate": "personal",
+    "say": "personal",
+    "student": "personal",
+    "student_case": "personal",
+    "student_easy": "dialogue",
+    "consult_fit": "personal",
+    "consult_case": "personal"
+  },
   "common": {
     "now": [
       "想问就问，不用等私信",
-      "想到问题就能开口，按自己的节奏聊。"
+      "提问时就能收到智能体的回复。"
+    ],
+    "now_answer": [
+      "想问的时候就有回答",
+      "提问时就能收到智能体的回复。"
+    ],
+    "now_when": [
+      "不用等直播，随时问",
+      "提问时就能收到智能体的回复。"
+    ],
+    "now_where": [
+      "走到哪儿都能问",
+      "提问时就能收到智能体的回复。"
+    ],
+    "now_night": [
+      "再晚也能问，随时有回应",
+      "提问时就能收到智能体的回复。"
     ],
     "find": [
       "不用翻遍往期内容",
-      "记得讲过却找不到？把问题直接说出来。",
+      "直接问到过去讲过的内容，省去查找时间。",
+      "knowledge"
+    ],
+    "find_video": [
+      "不用翻视频，直接问",
+      "直接问到过去讲过的内容，省去查找时间。",
+      "knowledge"
+    ],
+    "find_words": [
+      "记不清哪一期也能问",
+      "直接问到过去讲过的内容，省去查找时间。",
+      "knowledge"
+    ],
+    "find_topic": [
+      "说出问题，找到相关内容",
+      "直接问到过去讲过的内容，省去查找时间。",
+      "knowledge"
+    ],
+    "find_search": [
+      "少花时间翻资料",
+      "直接问到过去讲过的内容，省去查找时间。",
       "knowledge"
     ],
     "specific": [
       "按你的情况分析",
-      "说说遇到了什么，再看哪些建议适合你。"
+      "结合你的经历、需求和限制来分析。"
     ],
-    "ask": [
-      "尽情追问没负担",
-      "没听懂就换个说法问，不怕打扰。",
-      "followup"
+    "specific_me": [
+      "把你的难处说清，回答更贴切",
+      "结合你的经历、需求和限制来分析。"
+    ],
+    "specific_fit": [
+      "听完你的情况再给建议",
+      "结合你的经历、需求和限制来分析。"
+    ],
+    "specific_use": [
+      "讲过的方法，放到你身上看",
+      "结合你的经历、需求和限制来分析。"
+    ],
+    "specific_why": [
+      "结合你的经历找原因",
+      "结合你的经历、需求和限制来分析。"
     ],
     "context": [
       "刚聊过的事，接着问",
-      "同一段对话里不用反复交代背景。",
+      "在同一段对话中接着聊，不用重复交代背景。",
+      "context"
+    ],
+    "context_less": [
+      "接着聊，不必从头讲",
+      "在同一段对话中接着聊，不用重复交代背景。",
+      "context"
+    ],
+    "context_more": [
+      "越聊越懂你的情况",
+      "在同一段对话中接着聊，不用重复交代背景。",
+      "context"
+    ],
+    "context_story": [
+      "前面说过的，这次接着聊",
+      "在同一段对话中接着聊，不用重复交代背景。",
       "context"
     ],
     "memory": [
       "上次聊到哪，接着聊",
-      "在已开启记忆的范围内，少重复讲自己的情况。",
+      "开启跨会话记忆时，可以接续上次的话题。",
       "memory"
     ],
-    "sources": [
-      "答案可查证",
-      "点开回答中标出的引用，对照原文。",
-      "citations"
+    "memory_next": [
+      "下次再来，少重复讲背景",
+      "开启跨会话记忆时，可以接续上次的话题。",
+      "memory"
     ],
     "trial": [
       "先体验，再决定",
-      "先试试能不能帮到自己，再决定是否订阅。",
+      "先看回复是否适合你，再决定是否付费。",
       "trial"
     ],
-    "voice": [
-      "也能听语音回复",
-      "不方便读长文字时，可以听 AI 合成语音。",
-      "voice"
+    "cost_try": [
+      "先问一问，再决定要不要订阅",
+      "先看回复是否适合你，再决定是否付费。",
+      "trial"
     ],
-    "action": [
-      "知道下一步怎么做",
-      "把眼前的难题，拆成今天能做的一件事。"
+    "cost_decide": [
+      "先看回答合不合用",
+      "先看回复是否适合你，再决定是否付费。",
+      "trial"
     ],
-    "compare": [
-      "把选择摆在一起看",
-      "说出最在意的条件，比较几种办法的得失。"
+    "cost_style": [
+      "先了解博主的思路再选",
+      "先看回复是否适合你，再决定是否付费。",
+      "trial"
+    ],
+    "ask": [
+      "尽情追问没负担",
+      "有不清楚的地方可以一轮一轮问。",
+      "followup"
+    ],
+    "ask_again": [
+      "没听懂，换个说法接着问",
+      "有不清楚的地方可以一轮一轮问。",
+      "followup"
+    ],
+    "ask_why": [
+      "有疑惑，就接着问",
+      "有不清楚的地方可以一轮一轮问。",
+      "followup"
+    ],
+    "ask_deeper": [
+      "想再听细一点？继续问",
+      "有不清楚的地方可以一轮一轮问。",
+      "followup"
     ],
     "low": [
       "没想好怎么问也能聊",
-      "先从最困扰你的那句话说起。"
+      "不必顾虑问题太基础，按自己的节奏说。"
+    ],
+    "low_basic": [
+      "再基础的问题也能问",
+      "不必顾虑问题太基础，按自己的节奏说。"
+    ],
+    "low_worry": [
+      "不用担心打扰博主",
+      "不必顾虑问题太基础，按自己的节奏说。"
+    ],
+    "low_easy": [
+      "想到哪儿，就从哪儿说起",
+      "不必顾虑问题太基础，按自己的节奏说。"
+    ],
+    "familiar": [
+      "熟悉的思路，聊你的事",
+      "熟悉的分析思路让交流更有亲切感。",
+      "knowledge"
+    ],
+    "familiar_way": [
+      "还是你熟悉的分析方式",
+      "熟悉的分析思路让交流更有亲切感。",
+      "knowledge"
+    ],
+    "familiar_words": [
+      "用你熟悉的方式讲明白",
+      "熟悉的分析思路让交流更有亲切感。",
+      "knowledge"
+    ],
+    "library": [
+      "回答来自博主专属知识库",
+      "回答以博主长期积累的知识和经验为基础。",
+      "knowledge"
+    ],
+    "library_method": [
+      "用博主的经验回答你",
+      "回答以博主长期积累的知识和经验为基础。",
+      "knowledge"
+    ],
+    "library_point": [
+      "听听博主会怎么分析",
+      "回答以博主长期积累的知识和经验为基础。",
+      "knowledge"
+    ],
+    "library_content": [
+      "博主讲过的内容，随时能问",
+      "回答以博主长期积累的知识和经验为基础。",
+      "knowledge"
+    ],
+    "sources": [
+      "答案可查证",
+      "打开回答里的引用，核对原始内容。",
+      "citations"
+    ],
+    "sources_tap": [
+      "点开引用，看博主原话",
+      "打开回答里的引用，核对原始内容。",
+      "citations"
+    ],
+    "sources_check": [
+      "回答有出处，自己能核对",
+      "打开回答里的引用，核对原始内容。",
+      "citations"
+    ],
+    "sources_read": [
+      "想知道依据？点开看原文",
+      "打开回答里的引用，核对原始内容。",
+      "citations"
+    ],
+    "voice": [
+      "也能听语音回复",
+      "经授权的 AI 合成语音还原博主的音色。",
+      "voice"
+    ],
+    "voice_known": [
+      "用熟悉的声音听回答",
+      "经授权的 AI 合成语音还原博主的音色。",
+      "voice"
+    ],
+    "voice_clone": [
+      "AI 复刻博主的声音",
+      "经授权的 AI 合成语音还原博主的音色。",
+      "voice"
+    ],
+    "voice_listen": [
+      "不方便看字，就听回答",
+      "经授权的 AI 合成语音还原博主的音色。",
+      "voice"
+    ],
+    "free_start": [
+      "可以先免费问",
+      "用真实问题亲自体验，不预设未经核实的次数。",
+      "trial"
+    ],
+    "free_real": [
+      "拿自己的问题免费试试",
+      "用真实问题亲自体验，不预设未经核实的次数。",
+      "trial"
+    ],
+    "free_quality": [
+      "免费试问，看看回答如何",
+      "用真实问题亲自体验，不预设未经核实的次数。",
+      "trial"
+    ],
+    "free_five": [
+      "免费体验 5 次",
+      "当前智能体明确提供五次免费体验。",
+      "five"
+    ],
+    "free_choose": [
+      "先免费问 5 次，再决定",
+      "当前智能体明确提供五次免费体验。",
+      "five"
     ]
   },
   "profiles": {
@@ -62,19 +336,23 @@
       "features": {
         "feel": [
           "情绪有回应",
-          "说不清哪里难受，就从最委屈的那件事聊起。"
+          "用熟悉而亲切的交流方式回应情绪。"
+        ],
+        "company": [
+          "心里的委屈可以慢慢说",
+          "用熟悉而亲切的交流方式回应情绪。"
         ],
         "pattern": [
-          "看懂反复出现的困扰",
-          "从几次相似的经历里，找找你特别在意的事。"
-        ],
-        "say": [
-          "帮你想好怎么开口",
-          "想拒绝又怕伤感情？一起想想怎么说。"
+          "结合经历，看懂反复的困扰",
+          "围绕你的经历和相处细节展开分析。"
         ],
         "relate": [
-          "看懂相处中的误会",
-          "说说你们各自的原话，理清分歧从哪开始。"
+          "从你们的对话里找原因",
+          "围绕你的经历和相处细节展开分析。"
+        ],
+        "say": [
+          "按你的处境想想怎么说",
+          "围绕你的经历和相处细节展开分析。"
         ]
       },
       "order": [
@@ -82,11 +360,9 @@
         "specific",
         "ask",
         "sources",
-        "action",
-        "low",
-        "relate",
         "pattern",
-        "say",
+        "low",
+        "context",
         "find",
         "now"
       ]
@@ -94,59 +370,50 @@
     "exam": {
       "label": "考研与学习",
       "features": {
-        "plan": [
-          "按剩余时间排复习计划",
-          "说说基础和每天能用的时间，看看先补哪一块。"
+        "student": [
+          "结合你的背景给建议",
+          "把自己的背景、目标和顾虑放进问题里。"
         ],
-        "understand": [
-          "卡在哪一步，就讲哪步",
-          "把没看懂的地方指出来，换个例子再学一遍。"
+        "student_case": [
+          "同样的问题，按你的情况讲",
+          "把自己的背景、目标和顾虑放进问题里。"
         ],
-        "mistake": [
-          "搞清楚为什么做错",
-          "对照解题过程，找出漏掉的条件。"
-        ],
-        "school": [
-          "把择校条件列清楚",
-          "按专业、地区和目标，整理还要核实的信息。"
+        "student_easy": [
+          "怕问题太基础？放心问",
+          "把学习中不好开口的具体疑惑说出来。"
         ]
       },
       "order": [
-        "plan",
-        "understand",
-        "mistake",
+        "student",
+        "now_answer",
+        "find_topic",
+        "ask_why",
+        "library",
+        "free_real",
         "sources",
-        "school",
-        "find",
-        "ask",
-        "action"
+        "low_basic"
       ]
     },
     "consult": {
       "label": "专业咨询",
       "features": {
-        "prepare": [
-          "先弄清要准备什么",
-          "按你的目标，列出要备齐的材料和信息。"
+        "consult_fit": [
+          "按你的需求分析利弊",
+          "让建议回应你的具体条件。"
         ],
-        "risk": [
-          "提前看到容易漏的事",
-          "把可能影响选择的前提和限制列出来。"
-        ],
-        "check": [
-          "把待核实的事列清楚",
-          "标出需要再向专业人士确认的问题。"
+        "consult_case": [
+          "结合你的条件给建议",
+          "让建议回应你的具体条件。"
         ]
       },
       "order": [
-        "prepare",
-        "compare",
-        "risk",
+        "consult_fit",
+        "now_answer",
+        "find_search",
+        "ask_deeper",
         "sources",
-        "check",
-        "action",
-        "specific",
-        "ask"
+        "cost_style",
+        "low_basic"
       ]
     },
     "general": {
@@ -156,11 +423,11 @@
         "now",
         "specific",
         "ask",
+        "find",
+        "context",
         "sources",
-        "action",
-        "compare",
-        "low",
-        "find"
+        "trial",
+        "low"
       ]
     }
   }

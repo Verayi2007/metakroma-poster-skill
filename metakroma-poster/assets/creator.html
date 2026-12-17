@@ -47,7 +47,7 @@ textarea{resize:vertical;margin-top:9px}
 .row button{padding:0;font-size:18px;width:31px;height:32px;border:0;background:transparent}
 .row button:hover:not(:disabled){background:#e9e5ff}
 .row button.pen{font-size:14px;color:#5944c9;width:36px}
-#more{display:flex;flex-wrap:wrap;gap:8px;max-height:178px;overflow:auto;margin:10px 0}
+#more{display:flex;flex-wrap:wrap;gap:8px;max-height:245px;overflow:auto;margin:10px 0}
 #more button{padding:7px 11px;font-size:14px;border-radius:20px}
 #more button:before{content:"＋ ";color:#5944c9}
 .hairline{border-top:1px solid #edebf3;margin:18px 0 14px;padding-top:14px}
@@ -63,9 +63,31 @@ dialog{border:0;border-radius:18px;width:min(490px,95vw);padding:20px}
 dialog::backdrop{background:#23203277}
 dialog img{width:100%;display:block;margin:12px 0}
 @media(max-width:840px){.grid{grid-template-columns:1fr;gap:14px}main{padding:22px 13px}section{padding:18px}h1{font-size:25px}.brand{display:none}.row{font-size:14px;padding:7px;gap:2px}.row button{width:28px}.end{flex-wrap:wrap}#empty{padding:24px 12px}}
+#filter{font:inherit;color:#564599;border:1px solid #dcd9e9;border-radius:10px;padding:7px 10px;max-width:100%;background:white}
+#suggest{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:9px 0}
+.row div small{display:block;color:#736697;font-size:12px;font-weight:400}
+#compose{display:grid;grid-template-columns:minmax(0, .94fr) minmax(0, 1.06fr);gap:26px;align-items:start}
+#canvas{position:sticky;top:14px;width:min(100%,calc((100vh - 42px)*.5625));justify-self:center}
+#paper{position:relative;width:100%;aspect-ratio:9/16;overflow:hidden;border-radius:14px;box-shadow:0 13px 38px #3c305429;background:white}
+iframe{display:block;position:absolute;width:1080px;height:1920px;left:0;top:0;transform-origin:top left;border:0}
+#fields label{display:block;font-size:14px;font-weight:600;margin-top:13px}
+#fields input,#fields textarea{margin-top:5px;font-weight:400}
+#fields details{padding:13px 0;border-bottom:1px solid #e9e6f2}
+#fields summary{font-size:16px;font-weight:600;cursor:pointer}
+#compose>section{display:flex;flex-direction:column;max-height:calc(100vh - 52px);min-height:540px}
+#fields{flex:1;overflow:auto;padding:0 5px 8px 2px;margin:6px -5px 0 -2px}
+#saveBar{padding:8px 0 0;background:white;border-top:1px solid #e9e6f2}
+#chosen .row span{display:block}
+@media(max-width:840px){#compose>section{max-height:none;min-height:0}#fields{overflow:visible}}
+#editStatus{font-size:14px;overflow-wrap:anywhere;color:#584698;padding:7px 0}
+#errorText{color:#a3313e}
+#saveBar button.primary{width:100%;padding:13px 0}
+#retryDownload{display:block;text-align:center;margin-top:8px;color:#584698}
+#compose small{font-size:13px}
+@media(max-width:840px){#compose{grid-template-columns:1fr;gap:12px}#canvas{position:relative;top:auto;width:min(100%,345px)}#saveBar{padding-bottom:8px}}
 </style></head><body><main>
 <header><div><h1>生成智能体海报</h1><p>找到你的智能体，选出最想让粉丝看到的几句话。</p></div><div class="brand"><span>✦</span> 元知图</div></header>
-<div class="grid">
+<div class="grid" id="chooser">
 <div>
 <section>
 <h2><span class="num">01</span><label for="agent">智能体名称</label><small>必填</small></h2>
@@ -87,12 +109,27 @@ dialog img{width:100%;display:block;margin:12px 0}
 <div id="editor" hidden>
 <div id="chosen"></div>
 <div class="line between hairline"><b>更多宣传语</b><button class="link" id="reset">恢复推荐顺序</button></div>
+<div id="suggest"><select id="filter" aria-label="按价值点筛选宣传语"></select><small id="howmany"></small></div>
 <div id="more"></div><p>点击添加。用 ↑ ↓ 调整顺序，× 移除。</p>
 </div>
-<div class="end"><span id="notice" role="status"></span><button class="primary" id="save" disabled>确认宣传语，保存选稿</button></div>
+<div class="end"><span id="notice" role="status"></span><button class="primary" id="save" disabled>确认宣传语，编辑海报</button></div>
 </section></div>
+<div id="compose" hidden>
+<div id="canvas"><div id="paper"><iframe title="海报预览" id="proof" sandbox="allow-same-origin" scrolling="no"></iframe></div></div>
+<section>
+<div class="line between"><h2>编辑海报文字</h2><button class="link" id="back">← 返回选稿</button></div>
+<p>修改后预览会自动更新，真实截图保持原样。</p>
+<div id="fields"></div>
+<div id="saveBar">
+<div role="status" id="editStatus"></div>
+<p id="errorText" role="alert"></p>
+<button class="primary" id="download" disabled>确认并保存高清海报</button>
+<a id="retryDownload" download="poster.png" hidden>重新下载 PNG</a>
+</div>
+</section>
+</div>
 <dialog id="picture"><div class="line between"><b>智能体真实界面</b><button id="close" class="link">关闭</button></div><img id="screen" alt="本次智能体的界面截图"></dialog>
-<dialog id="edit"><form id="modify"><h2>修改宣传语</h2><input id="word" required maxlength="24" aria-label="宣传语"><div class="end"><button type="button" id="cancel">取消</button><button class="primary">确定</button></div></form></dialog>
+<dialog id="edit"><form id="modify"><h2>修改宣传语</h2><p id="editReason"></p><input id="word" required maxlength="24" aria-label="宣传语"><div class="end"><button type="button" id="cancel">取消</button><button class="primary">确定</button></div></form></dialog>
 <script>
 const $=id=>document.getElementById(id), initial=/*CURRENT*/null;
 let model, selected=[], edits={}, image='', editing, busy=false, reading=0, pending=false;
@@ -104,6 +141,16 @@ async function request(action,data){
  const v=await r.json();if(!r.ok)throw new Error(v.error||'请求未完成');return v
 }
 function valid(){ $('save').disabled=busy||pending||!model||selected.length<4||selected.length>6 }
+function showMore(){
+ const options=model.options.filter(o=>!selected.includes(o.id)&&(!$('filter').value||o.group===$('filter').value));
+ $('more').replaceChildren();
+ for(const o of options){
+  const b=button(text(o.id),()=>{if(selected.length<6){selected.push(o.id);draw()}});b.disabled=selected.length>=6;b.title=o.group+' · '+o.reason;$('more').append(b)
+ }
+ $('howmany').textContent=options.length+' 条可选';
+ if(!options.length)$('more').append(el('small','本组已全部选中，可切换其他价值点。'));
+}
+$('filter').onchange=showMore;
 function draw(){
  $('notice').textContent='';$('chosen').replaceChildren();$('more').replaceChildren();
  $('count').textContent='已选 '+selected.length+' / 6';
@@ -112,18 +159,21 @@ function draw(){
   const move=n=>{[selected[i],selected[i+n]]=[selected[i+n],selected[i]];draw()};
   const up=button('↑',()=>move(-1),'上移'+text(k)),dn=button('↓',()=>move(1),'下移'+text(k));
   up.disabled=!i;dn.disabled=i===selected.length-1;
-  const pen=button('编辑',()=>{editing=k;$('word').value=text(k);$('edit').showModal()},'编辑'+text(k));pen.className='pen';
-  row.append(el('b',i+1),el('span',text(k)),pen,up,dn,button('×',()=>{selected.splice(i,1);draw()},'移除'+text(k)));
+  const pen=button('编辑',()=>{editing=k;const opt=model.options.find(o=>o.id===k);$('editReason').textContent=opt.group+' · '+opt.reason;$('word').value=text(k);$('edit').showModal()},'编辑'+text(k));pen.className='pen';
+  const label=el('div','');label.style.flex="1";label.append(el("span",text(k)),el('small',model.options.find(o=>o.id===k).group));
+  row.append(el('b',i+1),label,pen,up,dn,button('×',()=>{selected.splice(i,1);draw()},'移除'+text(k)));
   $('chosen').append(row)
  });
- for(const o of model.options)if(!selected.includes(o.id)){
-  const b=button(text(o.id),()=>{selected.push(o.id);draw()});b.disabled=selected.length>=6;b.title=o.reason;$('more').append(b)
- }
+ showMore()
+ if(selected.length===6)$('notice').textContent='已选满 6 条，移除后可换选';
  if(selected.length<4)$('notice').textContent='还需选择 '+(4-selected.length)+' 条';
  valid()
 }
 function show(m){
- model=m;edits={};selected=[...m.selected];$('agent').value=m.agent;
+ model=m;edits={};
+ $('filter').replaceChildren(new Option('全部价值点',''));
+ for(const g of new Set(m.options.map(o=>o.group)))$('filter').add(new Option(g,g));
+ selected=[...m.selected];$('agent').value=m.agent;
  $('profile').hidden=$('editor').hidden=false;$('empty').hidden=true;
  $('name').textContent=m.agent;$('topics').textContent=m.topics.join(' · ')||m.intro;
  $('avatar').hidden=!m.media.avatar;if(m.media.avatar)$('avatar').src=m.media.avatar;
@@ -170,9 +220,103 @@ $('photo').onchange=()=>{
 };
 $('save').onclick=async()=>{
  busy=true;valid();$('notice').textContent='保存中…';
- try{const done=await request('save',{key:model.key,selected,bio:$('bio').value,edits,photo:image});$('notice').textContent='选稿已保存（'+done.saved+'），可继续制作海报。'}
+ try{const done=await request('save',{key:model.key,selected,bio:$('bio').value,edits,photo:image});$('notice').textContent='选稿已保存（'+done.saved+'）';openEditor(done)}
  catch(e){$('notice').textContent=e.message}
  finally{busy=false;valid()}
+};
+const layout=/*LAYOUT*/null;
+let draft,revision,seq=0,timer,controls={},remember=null;
+function field(parent,key,title,max,rows=0,readOnly=false){
+ const label=el('label',title);
+ const input=document.createElement(rows?'textarea':'input');
+ input.maxLength=max;input.id='field-'+key;input.readOnly=readOnly;
+ if(rows)input.rows=rows;
+ input.value=key.startsWith('title-')?draft.values.titles[+key.slice(6)]:draft.values[key];
+ label.append(input);parent.append(label);controls[key]=input
+}
+function group(title,open=false){
+ const d=el('details','');d.open=open;d.append(el('summary',title));$('fields').append(d);return d
+}
+function openEditor(done){
+ if(remember&&remember.key===model.key){
+  const {titles,bio,...content}=remember.copy;
+  Object.assign(done.values,content)
+ }
+ draft=done;controls={};$('fields').replaceChildren();$('chooser').hidden=true;$('compose').hidden=false;
+ document.querySelector('h1').textContent='核对海报初稿';
+ document.querySelector('header p').textContent=model.agent+' · 确认后下载一张 2160 × 3840 的高清海报';
+ $('fields').scrollTop=0;
+ const a=group('标题与博主资料',true);
+ field(a,'first','主标题 · 第一行',30);field(a,'second','主标题 · 第二行',30);
+ field(a,'subtitle','副标题',64);field(a,'topics','擅长方向（用顿号分隔，最多 4 项）',64);
+ field(a,'bio','个人简介（选填，最多三行）',90,2);
+ const b=group('右侧宣传语');
+ b.append(el('p','改写时请保留每条对应的价值点，产品未支持的功能请勿承诺。'));
+ done.values.titles.forEach((_,i)=>field(b,'title-'+i,(i+1)+' · '+model.options.find(o=>o.id===selected[i]).group,24));
+ const c=group(done.example?'问答节选 · 当前为对话示例':'问答节选',done.example);
+ if(done.example)c.append(el('p','当前为对话示例，没有代你向智能体提问。你可以在这里调整问答。'));
+ if(done.fixed)c.append(el('p','本次使用真实问答截图，图内文字保持原样。'));
+ field(c,'topic','问答主题（选填）',12);
+ field(c,'question','用户提问',180,2,done.fixed);
+ field(c,'answer','智能体回答',600,5,done.fixed);
+ if(!done.fixed)field(c,'focus','回答中要划线的原文（选填）',80);
+ const e=group('底部扫码区');field(e,'footer','底部主文案',55);field(e,'hint','扫码提示',55);
+ window.scrollTo(0,0);resizePaper();schedule(0)
+}
+function resizePaper(){$('proof').style.transform='scale('+($('paper').clientWidth/1080)+')'}
+new ResizeObserver(resizePaper).observe($('paper'));
+function values(){
+ const v={...draft.values,titles:[...draft.values.titles]};
+ for(const [key,input] of Object.entries(controls)){
+  if(key.startsWith('title-'))v.titles[+key.slice(6)]=input.value;
+  else v[key]=input.value
+ }
+ return v
+}
+function schedule(delay=300){
+ clearTimeout(timer);const now=++seq;
+ $('download').disabled=true;$('retryDownload').hidden=true;revision=null;
+ $('errorText').textContent='';$('editStatus').textContent='正在更新预览…';
+ timer=setTimeout(async()=>{
+  try{
+   const result=await request('preview',{page:draft.page,values:values()});
+   if(now!==seq)return;
+   const frame=$('proof');
+   frame.onload=async()=>{
+    if(now!==seq)return;
+    try{
+     const bad=await layout(frame.contentDocument);
+     if(now!==seq)return;
+     if(bad.length)throw new Error('部分文字超出版面，请缩短标题、简介或问答后重试。');
+     revision=result.version;resizePaper();$('download').disabled=false;
+     $('editStatus').textContent='预览已更新，请核对内容后保存。'
+    }catch(e){if(now===seq)$('errorText').textContent=e.message}
+   };
+   frame.srcdoc=result.html
+  }catch(e){if(now===seq){$('errorText').textContent=e.message;$('editStatus').textContent='未能更新预览'}}
+ },delay)
+}
+$('fields').oninput=()=>schedule();
+$('back').onclick=()=>{
+ clearTimeout(timer);seq++;
+ remember={key:model.key,copy:values()};
+ $('bio').value=controls.bio.value;
+ selected.forEach((k,i)=>{const t=controls['title-'+i].value.trim();if(t&&t!==text(k))edits[k]=t});
+ $('compose').hidden=true;$('chooser').hidden=false;
+ document.querySelector('h1').textContent='生成智能体海报';
+ document.querySelector('header p').textContent='确认宣传语后，可继续编辑海报。';draw();window.scrollTo(0,0)
+};
+$('download').onclick=async()=>{
+ if(!revision)return;
+ const id=seq;$('download').disabled=true;$('back').disabled=true;
+ $('fields').inert=true;$('editStatus').textContent='正在生成高清图片并核对二维码…';
+ try{
+  const v=await request('export',{page:draft.page,version:revision,confirm:true});
+  if(seq!==id)return;
+  const link=$('retryDownload');link.href=v.download;link.hidden=false;link.click();
+  $('editStatus').textContent='高清海报已生成，请在浏览器下载中查看。'
+ }catch(e){$('editStatus').textContent='未能保存海报';$('errorText').textContent=e.message}
+ finally{$('fields').inert=false;$('back').disabled=false;$('download').disabled=!revision}
 };
 if(initial)show(initial);
 </script></body></html>

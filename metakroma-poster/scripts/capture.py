@@ -125,26 +125,59 @@ def combine(page, first, second, width, height):
         sheet.close()
 
 
+def first_greeting(page):
+    # Locate the actual first assistant bubble, never a replacement string.
+    bubble = page.locator(".agent-message .bubble:visible, .messages .bubble:visible, .bubble:visible").first
+    if not bubble.count():
+        return None
+    return bubble.evaluate("""el => {
+        const row = el.closest('.agent-message') || el;
+        const r = row.getBoundingClientRect();
+        if (!el.innerText.trim() || r.top < 0 || r.height < 12) return null;
+        return {text:el.innerText.trim(), y:Math.floor(r.top), bottom:Math.ceil(r.bottom)};
+    }""")
+
+
 def capture(page, d, end="", expand=True):
     wait_for_profile(page)
     pieces = expand_questions(page) if expand else None
     extra = pieces[1]-pieces[2] if pieces else 0
     page.evaluate("async () => {await document.fonts.ready; await Promise.all([...document.images]"
                   ".filter(x => x.complete && x.naturalWidth).map(x => x.decode().catch(()=>{})))}")
+    greeting = first_greeting(page)
+    if urlsplit(page.url).hostname == "h5.metakroma.com":
+        require(greeting, "未找到智能体第一句开场白，请重新取图")
+    if greeting:
+        d["greeting"] = greeting["text"]
+        require(greeting["bottom"] <= page.viewport_size["height"] - 100,
+                "开场白超出显示区，请提高视口或收起快捷问题后重试")
     opts = dict(name=d["agent"], end=end, extra=extra, prompts=d.get("prompts", []), question=d.get("question", ""))
     layout = page.evaluate(MEASURE, opts)
     require("error" not in layout, layout.get("error"))
     start = pieces[2] if pieces else 0
     width, height = layout["width"], layout["height"]
+    prompt_cut = height
+    if greeting and not end:
+        height = max(height, greeting["bottom"] + 7)
     require(height > start, "未找到有效的问题列表，请用 --collapsed 重试")
     clip = dict(x=0, y=start, width=width, height=height-start)
     pixels = page.screenshot(clip=clip, scale="device")
     mark = layout.get("mark")
+    if greeting and end and height < greeting["y"]:
+        # An explicit last question limits the grid, not the greeting that follows.
+        grid = page.locator(".quick-grid-scroll").first
+        boundary = grid.bounding_box() if grid.count() else None
+        y = max(height, min(greeting["y"], round(boundary["y"] + boundary["height"])
+                            if boundary else greeting["y"]))
+        tail = greeting["bottom"] + 7 - y
+        extra_pixels = page.screenshot(clip=dict(x=0, y=y, width=width, height=tail), scale="device")
+        pixels = combine(page, pixels, extra_pixels, width, height-start+tail)
+        height += tail
     if pieces:
         pixels = combine(page, pieces[0], pixels, width, height+extra)
-        if mark:
-            mark["y"] = (mark["y"]*height + extra) / (height+extra)
-            mark["height"] *= height / (height+extra)
+    if mark:
+        mark["y"] = (mark["y"]*prompt_cut + extra) / (height+extra)
+        mark["height"] *= prompt_cut / (height+extra)
     return pixels, mark
 
 
@@ -202,7 +235,7 @@ def main():
     with sync_playwright() as pw:
         browser = launch_browser(pw)
         try:
-            context = browser.new_context(viewport={"width": args.width, "height": 900}, locale="zh-CN",
+            context = browser.new_context(viewport={"width": args.width, "height": 1180}, locale="zh-CN",
                                     device_scale_factor=3, is_mobile=True, has_touch=True,
                                     accept_downloads=False)
             page = context.new_page()

@@ -10,7 +10,7 @@ from urllib.parse import urlsplit, parse_qs
 from playwright.sync_api import Error, sync_playwright
 
 from capture import save_capture, snapshot
-from poster import (available, check_order, launch_browser, new_brief, read_image,
+from poster import (LIB, available, check_order, launch_browser, new_brief, read_image,
                     recommend, require, specialties)
 
 HOME = "https://h5.metakroma.com/"
@@ -77,8 +77,22 @@ def build_profile(row, url, prompts):
              agent_tags=list(dict.fromkeys(row["tags"])), prompts=prompts[:4],
              url=HOME + "pages/dialog/detail?agentId=" + ids[0],
              question=prompts[0] if prompts else "")
+    # Product-wide capabilities supplied by MetaKroma. Per-agent entitlements are separate.
+    d["capabilities"] = ["knowledge", "followup", "context"]
     d["selected"] = recommend(d)
     return d
+
+
+def apply_public_terms(d, text):
+    match = re.search(r"免费(?:体验|提问|试问|问)\s*([一二三四五六七八九十]|\d+)\s*次", text)
+    if match:
+        value = match[1]
+        count = int(value) if value.isdigit() else "零一二三四五六七八九十".index(value)
+        d["free_count"] = count
+        if count > 0 and "trial" not in d["capabilities"]:
+            d["capabilities"].append("trial")
+    d["selected"] = recommend(d)
+
 
 
 def lookup(query, folder, chosen=None):
@@ -87,7 +101,7 @@ def lookup(query, folder, chosen=None):
     with sync_playwright() as pw:
         browser = launch_browser(pw)
         try:
-            context = browser.new_context(viewport={"width":401,"height":900}, locale="zh-CN",
+            context = browser.new_context(viewport={"width":401,"height":1180}, locale="zh-CN",
                                           device_scale_factor=3, is_mobile=True, has_touch=True,
                                           accept_downloads=False)
             page = context.new_page()
@@ -107,6 +121,7 @@ def lookup(query, folder, chosen=None):
                        if t.strip()]
             d = build_profile(row, page.url, prompts)
             screen, avatar, mark = snapshot(page, d)
+            apply_public_terms(d, page.locator("body").inner_text().split(d.get("greeting") or "\0")[-1][-180:])
         finally:
             browser.close()
     folder.mkdir(parents=True, exist_ok=True)
@@ -128,7 +143,8 @@ def apply_recommendations(d, ranked):
 def rank_input(d):
     return {"agent": d["agent"], "intro": d["intro"], "topics":specialties(d),
             "prompts": d["prompts"], "question":d["question"],
-            "options":[{"id":k, "title":v[0], "benefit":v[1]} for k,v in available(d).items()]}
+            "options":[{"id":k, "title":v[0], "benefit":v[1],
+                        "value":LIB["groups"].get(LIB["map"].get(k), "自定义")} for k,v in available(d).items()]}
 
 
 def form_data(d, folder):
@@ -136,7 +152,7 @@ def form_data(d, folder):
     media = {k:read_image(folder, d["media"][k], d) for k in ("intro_image", "avatar", "portrait")
              if d["media"].get(k)}
     return dict(agent=d["agent"], intro=d["intro"], topics=specialties(d), media=media,
-                options=[dict(id=k, title=v[0], reason=v[1]) for k,v in pool.items()],
+                options=[dict(id=k, title=v[0], reason=v[1], group=LIB["groups"].get(LIB["map"].get(k), "自定义")) for k,v in pool.items()],
                 recommended=recommend(d), selected=d["selected"],
                 source="ai" if d.get("ai_recommended") else "rules", bio="\n".join(d["bio"]))
 
