@@ -120,7 +120,8 @@ class TestPoster(unittest.TestCase):
         with sync_playwright() as pw:
             browser = p.launch_browser(pw)
             try:
-                page = browser.new_page(viewport={"width": 400, "height": 900}, device_scale_factor=3)
+                context = browser.new_context(viewport={"width": 400, "height": 900}, device_scale_factor=3)
+                page = context.new_page()
                 heights = []
                 for i, name in enumerate(("练习室", "学习室")):
                     page.set_content("<style>div{padding:8px;font-size:16px}</style>"
@@ -132,15 +133,24 @@ class TestPoster(unittest.TestCase):
                         heights.append(im.height)
                         self.assertLess(im.height, page.get_by_text("未订阅").bounding_box()["y"]*3+24)
                 self.assertGreater(heights[1], heights[0])
-                page.set_content("<h2>学习室</h2><div>保研相关的问题</div><p>风险提示</p>"
-                                 "<div class='agent-message'><p class='bubble'>你好，欢迎来提问。</p></div>"
+                page.set_content("<h2>学习室</h2><div>保研相关的问题</div>"
+                                 "<div class='quick-grid-scroll' style='margin:12px 0'>"
+                                 "<button class='quick'>第一道题</button><button class='quick'>第二道题</button></div>"
+                                 "<p style='height:110px;background:#ff3300'>风险提示</p>"
+                                 "<div class='agent-message' style='background:#16994f'><p class='bubble'>你好，欢迎来提问。</p></div>"
                                  "<footer style='margin-top:80px'>未订阅</footer>")
-                draft = {"agent":"学习室"}
-                data, _ = capture.capture(page, draft)
+                draft = {"agent":"学习室", "question":"第二道题"}
+                data, mark = capture.capture(page, draft)
+                self.assertEqual(mark["text"], "点此提问")
+                pill = page.locator(".quick").last.bounding_box()
                 self.assertEqual(draft["greeting"],"你好，欢迎来提问。")
                 box = page.locator(".bubble").bounding_box()
                 with Image.open(BytesIO(data)) as im:
-                    self.assertGreaterEqual(im.height, int(3*(box["y"]+box["height"])))
+                    self.assertLess(im.height, int(3*(box["y"]+box["height"]-100)))
+                    self.assertAlmostEqual(mark["y"]*im.height, 3*(pill["y"]+pill["height"]/2), delta=2)
+                    colors = {rgb for _,rgb in im.convert("RGB").getcolors(100000)}
+                    self.assertNotIn((255,51,0), colors)
+                    self.assertIn((22,153,79), colors)
                 with self.assertRaisesRegex(ValueError, "全名"):
                     capture.capture(page, {"agent":"不匹配"})
             finally:

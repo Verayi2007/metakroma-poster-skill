@@ -126,9 +126,8 @@ def lookup(query, folder, chosen=None):
             browser.close()
     folder.mkdir(parents=True, exist_ok=True)
     d["media"].update(save_capture(folder, d, screen, avatar))
-    # A mark is only a suggestion until its target and the final excerpt agree.
     if mark:
-        d["suggested_mark"] = mark
+        d["annotations"].append(mark)
     return {"draft": d}
 
 

@@ -249,6 +249,9 @@ def validate(d, final=False):
             require(eligible(d, "five"), "当前页面未核实 5 次免费额度，请改为不带次数的体验文案")
     require(set(d["media"]) <= set(MEDIA), "存在未知素材字段")
     require(len(d["annotations"]) <= 3, "最多三个标记")
+    for target in ("intro_image", "qa_image"):
+        require(sum(a["kind"] == "quick" and a["target"] == target for a in d["annotations"]) <= 1,
+                "每张截图请只圈选一个快捷问题")
     for a in d["annotations"]:
         require(a["target"] in ("intro_image", "qa_image") and d["media"].get(a["target"]),
                 "标记需要对应的实际截图")
@@ -391,8 +394,20 @@ def document(body, stamp=""):
 LAYOUT = """async () => {
     await document.fonts.ready;
     await Promise.all(Array.from(document.images, x => x.decode()));
-    for (const title of document.querySelectorAll("article b, h1, header span, .hero p")) {
-        const min = title.matches("h1") ? 58 : title.matches("article b") ? 33 : 21;
+    // All benefit headings share the size needed by the longest line.
+    const titles = Array.from(document.querySelectorAll("aside article b"));
+    if (titles.length) {
+        const css = document.defaultView.getComputedStyle(titles[0]);
+        let size = parseInt(css.fontSize);
+        for (const t of titles) t.style.whiteSpace = "nowrap";
+        while(size > 34 && titles.some(t=>t.scrollWidth > t.clientWidth + 1)) {
+            size--;
+            for (const t of titles) t.style.fontSize = size + "px";
+        }
+        for (const t of titles) t.style.whiteSpace = "normal";
+    }
+    for (const title of document.querySelectorAll("h1, header span, .hero p")) {
+        const min = title.matches("h1") ? 58 : 21;
         title.style.whiteSpace = "nowrap";
         for(let n = parseInt(getComputedStyle(title).fontSize); n > min && title.scrollWidth > title.clientWidth+1; )
             title.style.fontSize = (--n) + "px";
@@ -400,16 +415,47 @@ LAYOUT = """async () => {
     }
     const shots = Array.from(document.querySelectorAll('.shot img'));
     const screen = document.querySelector('.screen');
+    // The row can contain other questions. Reserve a narrow strip above the
+    // selected button for the leader instead of drawing over its neighbours.
+    const gap = 42;
+    for (const box of document.querySelectorAll('.shot:has(.pin.quick)')) {
+        if (Number(box.querySelector('.quick').dataset.width)>0) box.style.paddingBottom=gap+'px';
+    }
     if(shots.length && screen.scrollHeight > screen.clientHeight + 1){
         const total = shots.reduce((n, img) => n + img.height, 0);
         const scale = Math.max(.1, 1 - (screen.scrollHeight - screen.clientHeight + 2) / total);
         for (const img of shots) img.style.width = (img.width * scale) + 'px';
     }
     for (const tag of document.querySelectorAll('.pin')) {
-        const box = tag.parentElement, img = box.querySelector('img');
-        const x = img.offsetLeft + (+tag.dataset.x * img.width), y = +tag.dataset.y * img.height;
+        const box = tag.parentElement, img = box.querySelector('img:not(.tail)');
+        const x = img.offsetLeft + (+tag.dataset.x * img.width);
+        let y = +tag.dataset.y * img.height;
         const width = +tag.dataset.width * img.width;
         const height = +tag.dataset.height * img.height;
+        const quick = width && tag.classList.contains('quick');
+        if(quick){
+            const cut = Math.max(0, Math.floor(y - height/2 - 4));
+            const tail = img.cloneNode();
+            tail.className="tail";
+            tail.setAttribute("aria-hidden", "true");
+            Object.assign(tail.style, {position:"absolute", top:gap+"px", left:img.offsetLeft+"px",
+                         width:img.width+"px", clipPath:"inset("+cut+"px 0 0)"});
+            img.style.clipPath = "inset(0 0 "+(img.height-cut)+"px)";
+            box.prepend(tail);
+            y += gap;
+            const anchor = x - width/2, label = tag.offsetWidth;
+            const flip = anchor+label+65 > box.clientWidth - 6;
+            const side = flip ? -1 : 1;
+            tag.style.left=(flip ? anchor-label-57 : anchor+57)+"px";
+            tag.style.top=(cut+2)+"px";
+            const arrow=document.createElementNS("http://www.w3.org/2000/svg","svg");
+            arrow.setAttribute("viewBox","0 0 54 35");
+            arrow.setAttribute("class","quick-arrow");
+            arrow.innerHTML='<path d="M51 6Q21 5 4 31M5 18L4 31L17 27"/>';
+            Object.assign(arrow.style,{left:(anchor+(side===1?0:-54))+"px",
+                        top:(cut+7)+"px", transform:"scaleX("+side+")"});
+            box.appendChild(arrow);
+        }
         if(width){
             const ring = document.createElement("span");
             ring.className = "ring";
@@ -417,6 +463,7 @@ LAYOUT = """async () => {
                                        width:width+"px",height:height+"px"});
             box.appendChild(ring);
         }
+        if(quick)continue;
         const right = x + tag.offsetWidth + 51 < box.clientWidth;
         tag.classList.add(right ? 'right' : 'left');
         tag.style.left = (right ? x + 31 : x - width - tag.offsetWidth - 31) + 'px';

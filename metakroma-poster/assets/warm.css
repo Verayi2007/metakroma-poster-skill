@@ -49,6 +49,7 @@ section{position:absolute;top:471px;left:46px;right:26px;height:1168px;display:g
 .answer>div{flex:1;background:white;border-radius:5px 22px 22px 22px;padding:13px 16px 19px;font-size:20px;line-height:1.85;color:#344050;white-space:pre-line}
 .shot{position:relative;width:100%;display:flex;justify-content:center}
 .shot img{display:block;width:100%;height:auto}
+.quick-arrow{position:absolute;width:54px;height:35px;stroke:#6250cd;stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .ring{position:absolute;border-radius:100px;border:3.4px solid #6250cd}
 .pin{position:absolute;white-space:nowrap;color:#513cb3;font-size:22px;font-weight:700;line-height:32px}
 .pin:before{position:absolute;color:#6250cd;font-size:29px;font-weight:700}
@@ -64,7 +65,7 @@ mark{background:linear-gradient(transparent 72%,#ffe07c 72% 99%,transparent 99%)
 aside{align-self:center;height:1080px;display:flex;flex-direction:column;justify-content:space-between}
 article{display:flex;flex-direction:column;justify-content:center;gap:22px;min-height:0;flex:1}
 article svg{width:54px;height:54px;stroke:#6251d4;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;fill:none;flex:none}
-article b{display:block;text-wrap:balance;font-size:46px;line-height:1.35;letter-spacing:-1px}
+article b{display:block;font-family:inherit;font-weight:700;text-wrap:balance;font-size:46px;line-height:1.35;letter-spacing:-1px}
 .n6 article{gap:15px}
 .n6 article svg{width:46px;height:46px}
 .n6 article b{font-size:42px}

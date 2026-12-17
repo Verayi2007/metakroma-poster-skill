@@ -95,8 +95,6 @@ def edit_text(original, fields):
         d["question"] = value("question", 180, True)
         d["answer"] = value("answer", 600, True)
         d["answer_focus"] = value("focus", 80)
-        if d["question"] != original["question"]:
-            d["annotations"] = [a for a in d["annotations"] if a["kind"] != "quick"]
     titles = fields.get("titles")
     require(isinstance(titles, list) and len(titles) == len(d["selected"]), "宣传语数量不一致")
     pool = available(d)

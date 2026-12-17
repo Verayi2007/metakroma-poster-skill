@@ -418,6 +418,8 @@ class TestFormUI(unittest.TestCase):
             draft = real_brief(folder)
             draft.pop("ai_recommended")
             draft.update(agent="小禾的练习室", name="小禾")
+            draft["annotations"] = [dict(target="intro_image",kind="quick",x=.36,y=.62,
+                                         width=.30,height=.08,text="点此提问")]
             return {"draft": draft}
 
         with patch.object(form, "lookup", side_effect=fake_lookup), local_form(session) as (_, url):
@@ -469,8 +471,15 @@ class TestFormUI(unittest.TestCase):
                 page.wait_for_function("()=>!document.querySelector('#download').disabled", timeout=10000)
                 self.assertTrue(page.locator("#compose").is_visible())
                 page.locator("#field-first").fill("自己修改的标题")
+                page.locator("#field-question").evaluate("(e)=>{e.value='改过文字了';e.dispatchEvent(new Event('input',{bubbles:true}))}")
                 page.wait_for_function("()=>!document.querySelector('#download').disabled", timeout=10000)
                 self.assertIn("自己修改的标题", page.frame_locator("#proof").locator("h1").inner_text())
+                fonts = page.frame_locator("#proof").locator("article b").evaluate_all(
+                    "els=>els.map(e=>{const s=getComputedStyle(e);return [s.fontSize,s.fontFamily,s.fontWeight].join('|')})")
+                self.assertEqual(len(fonts), 4)
+                self.assertEqual(len(set(fonts)), 1)
+                self.assertEqual(page.frame_locator("#proof").locator(".quick-arrow").count(), 1)
+                self.assertEqual(page.frame_locator("#proof").locator(".ring").count(), 1)
                 with page.expect_download(timeout=25000) as event:
                     page.locator("#download").click()
                 png = self.root / "received.png"

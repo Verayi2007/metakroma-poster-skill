@@ -51,13 +51,23 @@ MEASURE = r"""({name, end, prompts, question, extra}) => {
     if(bottom<match.bottom || rows.some(r=>r.top<bottom && r.bottom>bottom))
         return {error:'候选边界会截断文字，请指定更靠前的完整末行'};
     const cut=Math.floor(bottom);
-    const target=eligible.find(r=>r.bottom<cut && r.text===norm(question))
-        || eligible.find(r=>r.bottom<cut && prompts.map(norm).includes(r.text));
-    const result={width:innerWidth,height:cut};
-    if(target && target.w>innerWidth*.25 && target.h>=22 && target.x<innerWidth*.73 &&
-       target.y+target.h<=cut && target.y>60){
+    const grid=document.querySelector('.quick-grid-scroll');
+    const visibleBottom=grid ? Math.min(limit,grid.getBoundingClientRect().bottom) : limit;
+    const quick=Array.from(document.querySelectorAll('.quick-grid-scroll .quick'))
+      .map(el=>({text:norm(el.innerText),box:el.getBoundingClientRect()}))
+      .filter(({box:b})=>b.width>0 && b.height>0 && b.top>=0 && b.bottom<=visibleBottom+1 &&
+          b.left>=0 && b.right<=innerWidth+1 && (!end || b.top<match.bottom));
+    // Use complete pill boundaries, including short questions and adjacent buttons.
+    const last=quick.length ? Math.ceil(Math.max(...quick.map(q=>q.box.bottom))) : 0;
+    const result={width:innerWidth,height:last ? last+4 : cut,
+                  hasNotice:after.some(r=>r.text.startsWith("风险提示"))};
+    const selected=quick.find(q=>q.text===norm(question))
+        || quick.find(q=>prompts.map(norm).includes(q.text)) || quick[0];
+    if(selected){
+        const b=selected.box;
         result.mark={target:'intro_image',kind:'quick',text:'点此提问',
-            x:target.x/innerWidth,y:(target.y+target.h/2)/cut,width:target.w/innerWidth,height:target.h/cut};
+            x:b.right/innerWidth,y:(b.top+b.height/2)/result.height,
+            width:b.width/innerWidth,height:b.height/result.height};
     }
     return result;
 }"""
@@ -157,18 +167,17 @@ def capture(page, d, end="", expand=True):
     start = pieces[2] if pieces else 0
     width, height = layout["width"], layout["height"]
     prompt_cut = height
-    if greeting and not end:
+    # In a poster the published quick questions and greeting are separate excerpts.
+    # Never include an intervening warning panel in the pixels of the saved asset.
+    split = greeting and (end or layout["hasNotice"]) and height < greeting["y"]
+    if greeting and not split:
         height = max(height, greeting["bottom"] + 7)
     require(height > start, "未找到有效的问题列表，请用 --collapsed 重试")
     clip = dict(x=0, y=start, width=width, height=height-start)
     pixels = page.screenshot(clip=clip, scale="device")
     mark = layout.get("mark")
-    if greeting and end and height < greeting["y"]:
-        # An explicit last question limits the grid, not the greeting that follows.
-        grid = page.locator(".quick-grid-scroll").first
-        boundary = grid.bounding_box() if grid.count() else None
-        y = max(height, min(greeting["y"], round(boundary["y"] + boundary["height"])
-                            if boundary else greeting["y"]))
+    if split:
+        y = max(height, greeting["y"] - 6)
         tail = greeting["bottom"] + 7 - y
         extra_pixels = page.screenshot(clip=dict(x=0, y=y, width=width, height=tail), scale="device")
         pixels = combine(page, pixels, extra_pixels, width, height-start+tail)
@@ -248,7 +257,7 @@ def main():
     if avatar:
         print("问答头像，确认后填写 media.avatar", files["avatar"])
     if mark:
-        print("可选的提问标注，先检查空白位置", json.dumps(mark, ensure_ascii=False))
+        print("点此提问标注，请连同新截图一起写入 annotations", json.dumps(mark, ensure_ascii=False))
 
 
 if __name__ == "__main__":
