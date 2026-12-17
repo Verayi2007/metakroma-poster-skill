@@ -9,6 +9,8 @@ python -m playwright install chromium
 
 本机已有 Chrome 时可以省去第二步。也可用环境变量 POSTER_BROWSER 指定已安装的浏览器可执行文件。排版全程离线。独立取图工具只在使用时访问指定的公开页面。
 
+**从博主发布页进入时**，优先按[发布页接入说明](publish.md)使用 `--publish`，或为已核对的 `--brief` 加上 `--embedded`。无需输入名称、搜索或手动建稿。以下按名称检索与手动建稿用于独立操作。
+
 ## 1. 建稿
 
 ```sh
@@ -89,7 +91,7 @@ python scripts/creator.py ../work/brief-dir --agent "智能体全名"
 
 右栏只排图标和标题。全栏使用一致的字体、字重与字号。遇到长句统一适配，超长标题按需换行。候选说明仅用于审稿，旧稿的 `details` 已停用。提问标注用 `quick`，优先检查取图工具建议的实际坐标。可加 `width` 和 `height`，分别表示圈选框占图宽、图高的比例，此时 x、y 是右边缘中点。`detail` 指普通提示，`source` 仅用于问答原图中已验证的引用位置，需同时核实 `citations`。
 
-### 本机选稿表单
+### 独立选稿表单
 
 先运行 `python scripts/poster.py choices <brief.json>`，把 4～6 个选项键按最终推荐顺序同时写入 `ai_recommended` 和 `selected`，再启动：
 

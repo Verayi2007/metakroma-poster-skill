@@ -537,6 +537,61 @@ class TestFormUI(unittest.TestCase):
                 self.assertTrue(page.locator("#save").is_disabled())
                 self.assertEqual(errors, [])
 
+    def test_publication_id_and_name_are_required(self):
+        for invalid in ({}, {"name":"X"}, {"agentId":1}, {"agentId":"1&x=2","name":"X"},
+                        {"agentId":True,"name":"X"}, {"agentId":"3","name":" "}):
+            with self.assertRaises(ValueError):
+                creator.publication_identity(invalid)
+        with self.assertRaises(ValueError):
+            form.Session(self.root, embedded=True)
+        row, url = creator.publication_identity({"name":" A ", "agentId":25, "url":"https://example.org/"})
+        self.assertEqual(row["name"], "A")
+        self.assertEqual(url, creator.HOME + "pages/dialog/detail?agentId=25")
+
+    def test_published_record_skips_lookup_and_locks_selection(self):
+        d = real_brief(self.root / "bound")
+        with patch.object(creator, "_open_profile", return_value={"draft":d}) as opened:
+            self.assertEqual(creator.from_publication({"name":d["agent"],"agentId":1}, self.root), d)
+            self.assertEqual(opened.call_args.kwargs["publication"][1], d["url"])
+        with patch.object(form, "from_publication", side_effect=lambda ctx, folder: real_brief(folder)):
+            session = form.Session(self.root, publication={"name":d["agent"], "agentId":1})
+        with self.assertRaises(ValueError):
+            session.search({"agent":"其他智能体"})
+        with self.assertRaises(ValueError):
+            session.register(self.root, d)
+        self.assertTrue(session.initial["embedded"])
+        self.assertEqual(session.initial["agent"], d["agent"])
+
+    def test_embedded_publish_flow(self):
+        folder = self.root / "published"
+        d = real_brief(folder, portrait=False)
+        brief = folder / "brief.json"
+        creator.write_draft(brief, d)
+        session = form.Session(self.root, brief, embedded=True)
+        with local_form(session) as (_, url), browser_page(url) as (page, errors):
+            page.set_default_timeout(12000)
+            self.assertEqual(page.locator("#agent,#lookup,#search").count(), 0)
+            self.assertEqual(page.locator("#publishedName").inner_text(), d["agent"])
+            page.click("#generate")
+            self.assertEqual(page.locator("#name").inner_text(), d["agent"])
+            page.fill("#bio", "沟通练习")
+            page.click("#returnPublish")
+            page.click("#generate")
+            self.assertEqual(page.locator("#bio").input_value(), "沟通练习")
+            page.click("#save")
+            page.locator("#download:enabled").wait_for()
+            page.click("#back")
+            page.click("#save")
+            page.locator("#download:enabled").wait_for()
+            with page.expect_download(timeout=30000) as saved:
+                page.click("#download")
+            with Image.open(saved.value.path()) as png:
+                self.assertEqual(png.size, (2160,3840))
+            final = json.loads(next(folder.glob("approved-*.json")).read_text(encoding="utf-8"))
+            self.assertEqual((final["agent"],final["url"]), (d["agent"],d["url"]))
+            self.assertEqual(page.url, url)
+            self.assertEqual(errors, [])
+
 
 if __name__ == "__main__":
     unittest.main()

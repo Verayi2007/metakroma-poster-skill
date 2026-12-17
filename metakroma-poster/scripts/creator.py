@@ -95,9 +95,36 @@ def apply_public_terms(d, text):
 
 
 
+def publication_identity(context):
+    """Use the host's current published record. Never follow a client-supplied URL."""
+    require(isinstance(context, dict), "缺少发布资料")
+    name, agent_id = context.get("name"), context.get("agentId")
+    require(isinstance(name, str) and 0 < len(name.strip()) <= 100, "发布资料缺少智能体全名")
+    require(isinstance(agent_id, (str, int)) and re.fullmatch(r"[1-9][0-9]{0,24}", str(agent_id)),
+            "请在发布成功并取得有效智能体编号后生成海报")
+    intro, tags = context.get("intro", ""), context.get("tags", [])
+    require(isinstance(intro, str) and isinstance(tags, list) and all(isinstance(x, str) for x in tags),
+            "请检查发布页简介和标签")
+    return (dict(name=name.strip(), intro=intro, tags=tags),
+            HOME + "pages/dialog/detail?agentId=" + str(agent_id))
+
+
+def from_publication(context, folder):
+    row, url = publication_identity(context)
+    result = _open_profile(folder, publication=(row, url))
+    d = result["draft"]
+    require(d["media"].get("avatar") and d["media"].get("intro_image"),
+            "当前智能体的头像或截图尚未就绪，请稍后重试")
+    return d
+
+
 def lookup(query, folder, chosen=None):
     require(isinstance(query, str) and 0 < len(query.strip()) <= 100, "请填写智能体名称")
     query = query.strip()
+    return _open_profile(folder, query=query, chosen=chosen)
+
+
+def _open_profile(folder, *, query=None, chosen=None, publication=None):
     with sync_playwright() as pw:
         browser = launch_browser(pw)
         try:
@@ -105,21 +132,25 @@ def lookup(query, folder, chosen=None):
                                           device_scale_factor=3, is_mobile=True, has_touch=True,
                                           accept_downloads=False)
             page = context.new_page()
-            rows = find_cards(page, query)
-            require(rows, "未找到公开智能体，请核对名称及发布状态")
-            row = pick_result(rows, query, chosen)
-            if not row:
-                return {"matches": [{k:v for k,v in r.items() if k != "index"} for r in rows]}
-            card = page.locator(".agent-card:visible").nth(row["index"])
-            title = card.locator(".agent-card-title")
-            require(title.inner_text().strip() == row["name"], "结果已变化，请重新搜索")
-            title.click(timeout=6000)
-            page.wait_for_url(re.compile(r"/pages/dialog/detail\?.*agentId="), timeout=12000)
+            if publication:
+                row, published_url = publication
+                page.goto(published_url, wait_until="domcontentloaded", timeout=25000)
+            else:
+                rows = find_cards(page, query)
+                require(rows, "未找到公开智能体，请核对名称及发布状态")
+                row = pick_result(rows, query, chosen)
+                if not row:
+                    return {"matches": [{k:v for k,v in r.items() if k != "index"} for r in rows]}
+                card = page.locator(".agent-card:visible").nth(row["index"])
+                title = card.locator(".agent-card-title")
+                require(title.inner_text().strip() == row["name"], "结果已变化，请重新搜索")
+                title.click(timeout=6000)
+                page.wait_for_url(re.compile(r"/pages/dialog/detail\?.*agentId="), timeout=12000)
             page.locator(".agent-card-avatar").first.wait_for(state="visible", timeout=10000)
             page.wait_for_timeout(800)
             prompts = [t.strip() for t in page.locator(".quick-grid-scroll .quick").all_inner_texts()
                        if t.strip()]
-            d = build_profile(row, page.url, prompts)
+            d = build_profile(row, published_url if publication else page.url, prompts)
             screen, avatar, mark = snapshot(page, d)
             apply_public_terms(d, page.locator("body").inner_text().split(d.get("greeting") or "\0")[-1][-180:])
         finally:

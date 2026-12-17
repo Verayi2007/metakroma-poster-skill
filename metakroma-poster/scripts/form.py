@@ -17,7 +17,7 @@ from tempfile import mkdtemp
 from PIL import Image
 from playwright.sync_api import Error
 
-from creator import apply_recommendations, form_data, lookup, personalize, rank_input, write_draft
+from creator import from_publication, apply_recommendations, form_data, lookup, personalize, rank_input, write_draft
 from poster import (ROOT, LAYOUT, LIB, require, available, recommend, build, document, validate,
                     read_image, render, specialties, uri)
 
@@ -113,7 +113,7 @@ def poster_card(folder, d):
 
 class Session:
     """rank receives only the agent's public fields and eligible choices, never the uploaded portrait."""
-    def __init__(self, root, initial=None, rank=None):
+    def __init__(self, root, initial=None, rank=None, *, publication=None, embedded=False):
         self.root = root.resolve()
         self.root.mkdir(parents=True, exist_ok=True)
         self.drafts = {}
@@ -122,6 +122,14 @@ class Session:
         self.lock = threading.Lock()
         self.rank = rank
         self.initial = None
+        self.embedded = embedded or publication is not None
+        require(not (initial and publication is not None), "发布资料和已有稿件只能选一个")
+        require(not self.embedded or initial or publication is not None, "内嵌模式需要当前发布资料或已核对的稿件")
+        if publication is not None:
+            folder = Path(mkdtemp(dir=self.root, prefix="published-"))
+            draft = from_publication(publication, folder)
+            write_draft(folder / "brief.json", draft)
+            self.initial = self.register(folder, draft)
         if initial:
             initial = initial.resolve()
             d = json.loads(initial.read_text(encoding="utf-8-sig"))
@@ -129,6 +137,10 @@ class Session:
             self.initial = self.register(initial.parent, d)
 
     def register(self, folder, d):
+        require(not self.embedded or not self.drafts, "发布页仅允许当前智能体")
+        if self.embedded:
+            require(d.get("agent", "").strip() and d.get("url") and d["media"].get("intro_image"),
+                    "请先核对发布页智能体、体验链接和真实界面")
         # Keep compatible choices in older local drafts, drop retired subject-specific claims.
         d = copy.deepcopy(d)
         d["custom"] = {k:v for k,v in d["custom"].items() if k in LIB["map"]}
@@ -143,9 +155,10 @@ class Session:
         key = secrets.token_urlsafe(18)
         model = form_data(d, folder)
         self.drafts[key] = (folder, d)
-        return dict(model, key=key)
+        return dict(model, key=key, embedded=self.embedded)
 
     def search(self, fields):
+        require(not self.embedded, "请返回发布页切换智能体")
         folder = Path(mkdtemp(dir=self.root, prefix="creator-"))
         result = lookup(fields.get("agent"), folder, fields.get("match"))
         if "matches" in result:
@@ -204,6 +217,15 @@ class Session:
         return {"download": uri((dest / "poster.png").read_bytes())}
 
 
+def page_html(initial):
+    template = TEMPLATE
+    if initial and initial.get("embedded"):
+        before, rest = template.split("<!--lookup-start-->", 1)
+        template = before + rest.split("<!--lookup-end-->", 1)[1]
+    data = json.dumps(initial, ensure_ascii=False).replace("<", "\\u003c")
+    return template.replace("/*LAYOUT*/null", LAYOUT.replace("async ()", "async (document)", 1)).replace("/*CURRENT*/null", data)
+
+
 def handler(session, token):
     class LocalForm(BaseHTTPRequestHandler):
         def log_message(self, *args):
@@ -224,8 +246,7 @@ def handler(session, token):
         def do_GET(self):
             if self.path != "/" + token or self.headers.get("Host") != f"127.0.0.1:{self.server.server_port}":
                 return self.reply({}, 404)
-            initial = json.dumps(session.initial, ensure_ascii=False).replace("<", "\\u003c")
-            self.reply(TEMPLATE.replace("/*LAYOUT*/null", LAYOUT.replace("async ()", "async (document)", 1)).replace("/*CURRENT*/null", initial), html=True)
+            self.reply(page_html(session.initial), html=True)
 
         def do_POST(self):
             host = f"127.0.0.1:{self.server.server_port}"
@@ -258,11 +279,16 @@ def handler(session, token):
 def main():
     parser = argparse.ArgumentParser(description="元知图海报选稿表单，只在本机运行")
     parser.add_argument("folder", type=Path, help="存放新稿件的工作目录")
+    parser.add_argument("--publish", type=Path, help="从发布成功后的智能体资料 JSON 直接取图并内嵌选稿")
+    parser.add_argument("--embedded", action="store_true", help="用 --brief 复现内嵌发布页，不搜索或切换智能体")
     parser.add_argument("--brief", type=Path, help="可选，载入已核对的智能体与 AI 推荐")
     parser.add_argument("--open", action="store_true", help="打开本机浏览器")
     a = parser.parse_args()
     token = secrets.token_urlsafe(24)
-    session = Session(a.folder, a.brief)
+    context = json.loads(a.publish.read_text(encoding="utf-8-sig")) if a.publish else None
+    if a.publish:
+        require(isinstance(context, dict), "请提供有效的发布资料")
+    session = Session(a.folder, a.brief, publication=context, embedded=a.embedded)
     with ThreadingHTTPServer(("127.0.0.1", 0), handler(session, token)) as server:
         url = f"http://127.0.0.1:{server.server_port}/{token}"
         print(url, flush=True)
@@ -276,5 +302,7 @@ if __name__ == "__main__":
         main()
     except KeyboardInterrupt:
         pass
+    except Error:
+        sys.exit("当前发布页还不能读取完整界面，请在公开页就绪后重试。")
     except (ValueError, KeyError, OSError) as exc:
         sys.exit(str(exc))

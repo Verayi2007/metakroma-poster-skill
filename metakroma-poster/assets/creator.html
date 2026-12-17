@@ -79,6 +79,25 @@ iframe{display:block;position:absolute;width:1080px;height:1920px;left:0;top:0;t
 #saveBar{padding:8px 0 0;background:white;border-top:1px solid #e9e6f2}
 #chosen .row span{display:block}
 @media(max-width:840px){#compose>section{max-height:none;min-height:0}#fields{overflow:visible}}
+#published{max-width:840px;margin:42px auto;padding:38px;box-shadow:0 20px 62px #44347812}
+.published-id{display:flex;align-items:center;gap:18px}
+.published-id img{width:75px;height:75px;border-radius:22px;object-fit:cover}
+.published-id h2{font-size:25px;margin:3px 0 0;overflow-wrap:anywhere}
+.published-id small{display:flex;gap:6px;align-items:center;color:#227558;font-weight:600}
+.published-id svg{width:16px}
+#publishedIntro{font-size:16px;color:#605a74;margin:20px 0 30px;overflow-wrap:anywhere}
+.promo{position:relative;isolation:isolate;overflow:hidden;border-radius:18px;padding:36px 32px;background:radial-gradient(ellipse at 98% 18%,#ffe396,transparent 56%),linear-gradient(105deg,#efedff,#fff7e8)}
+.promo h2{font-size:23px;margin:0 0 6px}.promo p{color:#524c6b;max-width:65%}
+#generate{margin-top:24px;padding:12px 24px;box-shadow:0 6px 16px #563db41f}
+.mini{position:absolute;z-index:-1;width:136px;height:206px;right:9%;top:16%;border:5px solid white;border-radius:12px;transform:rotate(11deg);background:linear-gradient(140deg,#fffef7 15%,#ffebae 62%,#ece6ff);box-shadow:0 9px 25px #704b7825,-16px 16px #bfb4f9}
+.mini i,.mini b,.mini em,.mini span{position:absolute;display:block;border-radius:5px}
+.mini i{top:20px;right:10px;background:#ffbf39;width:30px;height:30px;border-radius:50%;box-shadow:0 0 0 5px #fffbde}
+.mini b{top:23px;left:10px;width:60px;height:9px;background:#302848;box-shadow:0 15px #5740cc,0 30px #e2c584}
+.mini span{inset:73px 53px 36px 10px;background:linear-gradient(white 38%,#6753d6 38% 54%,white 54%);border:5px solid white}
+.mini em{top:80px;right:10px;width:32px;height:6px;background:#6455ae;box-shadow:0 20px #6455ae,0 40px #6455ae,0 60px #6455ae}
+#returnPublish{margin:0 0 14px;padding-left:0}.bound header{margin-bottom:12px}
+.bound #profile{margin-top:0}.bound #profile strong{font-size:18px}
+@media(max-width:660px){#published{padding:20px;margin:20px auto}.promo{padding:24px 18px}.promo h2{font-size:19px}.mini{transform:scale(.53) rotate(10deg);right:-27px;top:2%}.promo p{max-width:66%}#generate{padding:10px 14px}#publishedIntro{margin:16px 0 22px}.published-id h2{font-size:21px}.published-id img{width:55px;height:55px}.bound .row button{width:24px}.bound .row button.pen{width:32px}.bound #profile{flex-wrap:wrap}}
 #editStatus{font-size:14px;overflow-wrap:anywhere;color:#584698;padding:7px 0}
 #errorText{color:#a3313e}
 #saveBar button.primary{width:100%;padding:13px 0}
@@ -87,12 +106,27 @@ iframe{display:block;position:absolute;width:1080px;height:1920px;left:0;top:0;t
 @media(max-width:840px){#compose{grid-template-columns:1fr;gap:12px}#canvas{position:relative;top:auto;width:min(100%,345px)}#saveBar{padding-bottom:8px}}
 </style></head><body><main>
 <header><div><h1>生成智能体海报</h1><p>找到你的智能体，选出最想让粉丝看到的几句话。</p></div><div class="brand"><span>✦</span> 元知图</div></header>
+<div id="publication" hidden>
+<section id="published">
+<div class="published-id"><img id="publishedAvatar" alt=""><div><small><svg viewBox="0 0 20 20" aria-hidden="true"><circle fill="#258463" cx="10" cy="10" r="10"/><path d="m5 10 3.4 3.4L15 7" stroke="white" fill="none" stroke-width="2"/></svg>已发布</small>
+<h2 id="publishedName"></h2></div></div>
+<p id="publishedIntro"></p>
+<div class="promo">
+<div><h2>把智能体分享给粉丝</h2><p>选几句宣传语，生成一张带专属二维码的海报。</p>
+<button id="generate" class="primary" aria-expanded="false" aria-controls="chooser">生成宣传海报　→</button></div>
+<div class="mini" aria-hidden="true"><i></i><b></b><span></span><em></em></div>
+</div>
+</section>
+<button class="link" id="returnPublish" hidden>← 返回发布页</button>
+</div>
 <div class="grid" id="chooser">
 <div>
 <section>
+<!--lookup-start-->
 <h2><span class="num">01</span><label for="agent">智能体名称</label><small>必填</small></h2>
 <form class="line" id="search"><input id="agent" required maxlength="100" autocomplete="off" placeholder="输入已发布的智能体名称"><button class="primary" id="lookup">查找智能体</button></form>
 <div id="status" role="status"></div><div id="matches"></div>
+<!--lookup-end-->
 <div id="profile" class="identity" hidden><img id="avatar" alt=""><div><strong id="name"></strong><small id="topics"></small></div><button class="link" id="inspect">查看截图</button></div>
 </section>
 <section>
@@ -173,7 +207,7 @@ function show(m){
  model=m;edits={};
  $('filter').replaceChildren(new Option('全部价值点',''));
  for(const g of new Set(m.options.map(o=>o.group)))$('filter').add(new Option(g,g));
- selected=[...m.selected];$('agent').value=m.agent;
+ selected=[...m.selected];if($('agent'))$('agent').value=m.agent;
  $('profile').hidden=$('editor').hidden=false;$('empty').hidden=true;
  $('name').textContent=m.agent;$('topics').textContent=m.topics.join(' · ')||m.intro;
  $('avatar').hidden=!m.media.avatar;if(m.media.avatar)$('avatar').src=m.media.avatar;
@@ -204,8 +238,8 @@ async function search(match){
  }catch(e){$('status').textContent=e.message}
  finally{busy=false;$('lookup').disabled=$('agent').disabled=false;valid()}
 }
-$('search').onsubmit=e=>{e.preventDefault();search()};
-$('agent').oninput=()=>{if(model){clearPhoto();$('bio').value=''}clearSelection()};
+if($('search'))$('search').onsubmit=e=>{e.preventDefault();search()};
+if($('agent'))$('agent').oninput=()=>{if(model){clearPhoto();$('bio').value=''}clearSelection()};
 $('inspect').onclick=()=>$('picture').showModal();$('close').onclick=()=>$('picture').close();
 $('cancel').onclick=()=>$('edit').close();
 $('modify').onsubmit=e=>{e.preventDefault();if(!$('word').value.trim())return;edits[editing]=$('word').value.trim();$('edit').close();draw()};
@@ -243,6 +277,7 @@ function openEditor(done){
   Object.assign(done.values,content)
  }
  draft=done;controls={};$('fields').replaceChildren();$('chooser').hidden=true;$('compose').hidden=false;
+ $('returnPublish').hidden=true;
  document.querySelector('h1').textContent='核对海报初稿';
  document.querySelector('header p').textContent=model.agent+' · 确认后下载一张 2160 × 3840 的高清海报';
  $('fields').scrollTop=0;
@@ -304,6 +339,7 @@ $('back').onclick=()=>{
  selected.forEach((k,i)=>{const t=controls['title-'+i].value.trim();if(t&&t!==text(k))edits[k]=t});
  $('compose').hidden=true;$('chooser').hidden=false;
  document.querySelector('h1').textContent='生成智能体海报';
+ $('returnPublish').hidden=!model.embedded;
  document.querySelector('header p').textContent='确认宣传语后，可继续编辑海报。';draw();window.scrollTo(0,0)
 };
 $('download').onclick=async()=>{
@@ -318,5 +354,27 @@ $('download').onclick=async()=>{
  }catch(e){$('editStatus').textContent='未能保存海报';$('errorText').textContent=e.message}
  finally{$('fields').inert=false;$('back').disabled=false;$('download').disabled=!revision}
 };
-if(initial)show(initial);
+function mountPublication(m){
+ document.body.classList.add('bound');
+ $('publication').hidden=false;
+ $('publishedName').textContent=m.agent;
+ $('publishedIntro').textContent=m.intro||m.topics.join(' · ');
+ $('publishedAvatar').hidden=!m.media.avatar;
+ if(m.media.avatar)$('publishedAvatar').src=m.media.avatar;
+ const title=document.querySelector('h1'),intro=document.querySelector('header p');
+ const profile=$('profile').parentElement;
+ profile.prepend(el('h2','当前智能体'));
+ for(const [i,n] of [...$('chooser').querySelectorAll('.num')].entries())n.textContent='0'+(i+1);
+ function expand(open){
+  $('published').hidden=open;$('chooser').hidden=$('returnPublish').hidden=!open;
+  $('generate').setAttribute('aria-expanded',String(open));
+  title.textContent=open?'生成智能体海报':'发布成功';
+  intro.textContent=open?'已带入当前智能体，选出想让粉丝看到的几句话。':'你的智能体已上线，粉丝现在就可以使用了。';
+  window.scrollTo(0,0)
+ }
+ $('generate').onclick=()=>expand(true);
+ $('returnPublish').onclick=()=>expand(false);
+ expand(false)
+}
+if(initial){show(initial);if(initial.embedded)mountPublication(initial)}
 </script></body></html>

@@ -1,12 +1,25 @@
 # 元知图 · 智能体海报生成工具
 
-输入已发布的智能体名称，核对真实界面，选好 4～6 条宣传语，再在海报预览里改字。确认后下载 **一张 2160 × 3840 的竖版 PNG**，粉丝扫码即可进入对应智能体。
+博主在智能体**发布成功页**点击 **生成宣传海报**，页面直接带入当前智能体，无需再次输入或搜索。选好 4～6 条宣传语，在初稿里改字并确认，下载 **一张 2160 × 3840 的竖版 PNG**。独立使用时仍可按名称搜索。
+
+[发布页交互与接入说明](metakroma-poster/references/publish.md) · [独立试用](#快速开始)
 
 [快速开始](#快速开始) · [从选稿到下载](#从选稿到下载) · [海报版式](#海报版式) · [宣传语清单](#宣传语清单) · [命令行操作](#命令行操作) · [常见问题](#常见问题) · [官网接入参考](#官网接入参考)
 
 > **升级旧稿时请注意** 新版统一了右栏宣传语的字号。重新检索智能体后，海报会保留快捷问题和第一条完整开场白，略去两者之间的“风险提示”卡片和空位，并用紫色圈线和箭头标出“点此提问”。旧截图不会自动替换，保留原稿文字并重新取图的做法见[更新旧截图](#更新旧截图)。
 
 ## 快速开始
+
+### 从发布页进入
+
+内嵌原型呈现“发布成功 → 生成宣传海报 → 选填照片与简介、选排宣传语 → 编辑初稿 → 确认下载”。所有步骤在同一个页面完成。智能体身份只读，返回发布页后可以继续。入口使用当前发布记录的编号和全名，避免同名选错。原型不会执行真实发布。
+
+安装下方依赖后，从仓库根目录运行以下两种方式之一。已有稿件用第一条，直接读取发布资料并按编号取图用第二条。示例路径需替换为实际文件，字段见[发布资料格式](metakroma-poster/references/publish.md)。
+
+```sh
+python metakroma-poster/scripts/form.py ../poster-work --embedded --brief ../poster-work/brief.json --open
+python metakroma-poster/scripts/form.py ../poster-work --publish ../poster-work/publication.json --open
+```
 
 ### 已在 Codex 安装
 
@@ -40,7 +53,9 @@ python metakroma-poster/scripts/form.py ../poster-work --open
 
 ## 从选稿到下载
 
-### 第一步　找到自己的智能体
+### 第一步　核对当前智能体
+
+发布页已带入智能体，直接查看截图并继续第二步。以下查找操作仅用于独立入口。
 
 输入**智能体全名**，点击 **查找智能体**。有重名或近似结果时，按简介核对身份。工具从公开页获取界面、头像、简介和快捷问题，自动取图时不会登录、发送提问或消耗试用次数。
 
@@ -282,10 +297,10 @@ python metakroma-poster/scripts/poster.py export ../work/creator-a/brief.json --
 
 ## 官网接入参考
 
-当前版本提供单用户本机表单和出图流程，未部署到官网。以下内容供平台团队接入时参考。
+本机已提供发布结果区的交互原型，官网仍需平台团队接入。优先使用[发布页会话和数据约定](metakroma-poster/references/publish.md)。
 
 - **界面**　参考 [creator.html](metakroma-poster/assets/creator.html) 的布局、移动端适配和选择/排序交互，把请求接到官网自己的后端。
-- **名称检索和取图**　后端调用 [creator.py](metakroma-poster/scripts/creator.py) 的 `lookup(agent, folder, chosen)`。返回 `matches` 时让用户按简介选择，再用对应 `key` 重试。返回 `draft` 时继续。`lookup` 只访问公开页面，不登录、不提交提问。
+- **身份与取图**　发布页由后端传递当前智能体编号、名称、简介和标签，调用 [creator.py](metakroma-poster/scripts/creator.py) 的 `from_publication` 直接取图。独立模式才使用 `lookup` 和同名候选。
 - **AI 推荐**　把 `creator.rank_input(d)` 返回的公开字段和可用宣传语发给官网自己的模型，要求只返回 4～6 个选项 id 的有序列表，再用 `creator.apply_recommendations(d, ranked)` 校验写入。不要把上传的照片或简介放进模型请求。
 - **初稿与确认**　参考 `form.Session` 的 `submit → preview → export`。前端保存选稿取得 `page` 与 `values`，每次改字发送最新字段并显示返回的海报和 `version`。只有博主点击确认才提交当前版本及 `confirm: true`。校验版本、内容、版面与二维码后下载一张 PNG。
 - **生产化**　本机表单的随机路径、Host/Origin 校验和 CSP 只用于本机。官网还需要登录态、限流、文件存储与清理、并发取图隔离。不要把本机表单地址直接暴露到公网。
